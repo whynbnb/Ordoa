@@ -1451,7 +1451,8 @@ public partial class PaneView : UserControl
                 Padding = new Thickness(0),
                 IsEnabled = enabled,
                 Opacity = enabled ? 1 : 0.4,
-                Content = IconPath(actions[index].Icon, enabled),
+                Content = IconPath(actions[index].Icon, enabled,
+                    destructive: actions[index].Icon == "IconDelete"),
             };
             button.Classes.Add("quickaction");
             ToolTip.SetTip(button, actions[index].Label);
@@ -1474,11 +1475,17 @@ public partial class PaneView : UserControl
         menu.Items.Add(row);
     }
 
-    private static Control? IconPath(string key, bool enabled)
+    private static Control? IconPath(string key, bool enabled, bool destructive = false)
     {
         if (Application.Current is not { } app || !app.TryFindResource(key, out var value) ||
             value is not Geometry geometry)
             return null;
+
+        var (brushKey, fallback) = !enabled
+            ? ("TextTertiaryBrush", "#808080")
+            : destructive
+                ? ("ErrorBrush", "#FF6B6B")
+                : ("TextPrimaryBrush", "#D0D0D0");
 
         return new Avalonia.Controls.Shapes.Path
         {
@@ -1488,8 +1495,7 @@ public partial class PaneView : UserControl
             Stretch = Stretch.Uniform,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Fill = ThemeService.Brush(enabled ? "TextPrimaryBrush" : "TextTertiaryBrush",
-                enabled ? "#D0D0D0" : "#808080"),
+            Fill = ThemeService.Brush(brushKey, fallback),
         };
     }
 
