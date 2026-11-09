@@ -37,6 +37,8 @@ public partial class PaneView : UserControl
     private string? _dropDestinationLabel;
     private bool _dropExternal;
     private bool _dropTrash;
+    private DragDropEffects _dropEffect;
+    private ListBoxItem? _dragTargetContainer;
     private bool _marqueePending;
     private bool _marqueeActive;
     private bool _marqueeAdditive;
@@ -56,11 +58,13 @@ public partial class PaneView : UserControl
         // DragLeave is occasionally raised for a frame while the pointer is
         // still over the list. Delay clearing the overlay so crossing child
         // visuals does not make the drop hint flash off and on.
-        _dropClearTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+        _dropClearTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         _dropClearTimer.Tick += (_, _) =>
         {
             _dropClearTimer.Stop();
             ClearDropContext();
+            ClearDragTargetHighlight();
+            ClearDragListClasses();
             _pane?.SetDropTarget(false);
         };
 
@@ -119,6 +123,8 @@ public partial class PaneView : UserControl
             _dropKeyTopLevel.AddHandler(KeyUpEvent, OnDropModifierChanged,
                 RoutingStrategies.Tunnel, handledEventsToo: true);
         }
+
+        FileDragContext.DragEnded += OnFileDragEnded;
     }
 
     private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
@@ -130,8 +136,20 @@ public partial class PaneView : UserControl
             _dropKeyTopLevel = null;
         }
 
+        FileDragContext.DragEnded -= OnFileDragEnded;
         _dropClearTimer.Stop();
         ClearDropContext();
+        ClearDragTargetHighlight();
+        ClearDragListClasses();
+    }
+
+    private void OnFileDragEnded()
+    {
+        _dropClearTimer.Stop();
+        ClearDropContext();
+        ClearDragTargetHighlight();
+        ClearDragListClasses();
+        _pane?.SetDropTarget(false);
     }
 
     private void OnDropModifierChanged(object? sender, KeyEventArgs e)
@@ -155,21 +173,23 @@ public partial class PaneView : UserControl
                 return;
             }
 
+            _dropEffect = DragDropEffects.Move;
             _pane.SetDropTarget(true, destination: L10n.T(shift ? "永久删除" : "回收站"),
                 trash: true, permanent: shift);
             return;
         }
 
         if (_dropDestination is null)
-            return;
-
-        var move = FileDropHelper.IsMove(e.KeyModifiers, _dropSources, _pane.FileSystem.Id, _dropExternal);
-        if (move && FileDropHelper.IsNoOpMove(_dropSources, _pane.FileSystem, _dropDestination))
         {
-            _pane.SetDropTarget(false);
+            _dropEffect = DragDropEffects.None;
             return;
         }
-        _pane.SetDropTarget(true, move, _dropDestinationLabel ?? _dropDestination);
+
+        var move = FileDropHelper.IsMove(e.KeyModifiers, _dropSources, _pane.FileSystem.Id, _dropExternal);
+        var noOp = move && FileDropHelper.IsNoOpMove(_dropSources, _pane.FileSystem, _dropDestination);
+        _dropEffect = noOp ? DragDropEffects.None
+            : move ? DragDropEffects.Move : DragDropEffects.Copy;
+        _pane.SetDropTarget(true, move, _dropDestinationLabel ?? _dropDestination, noOp: noOp);
     }
 
     private void ClearDropContext()
@@ -179,6 +199,7 @@ public partial class PaneView : UserControl
         _dropDestinationLabel = null;
         _dropExternal = false;
         _dropTrash = false;
+        _dropEffect = DragDropEffects.None;
     }
 
     /// <summary>
@@ -346,6 +367,94 @@ public partial class PaneView : UserControl
     /// </summary>
     private static FileItemViewModel? GetItemAtPoint(ListBox list, Point point)
         => GetItemAt(list.InputHitTest(point));
+
+    /// <summary>
+    /// Rows are separated by a small margin. Hit testing there returns null
+    /// and makes the drag highlight blink as the pointer crosses the gap, so
+    /// snap to the nearest row within a few pixels.
+    /// </summary>
+    private static FileItemViewModel? GetDragItemAtPoint(ListBox list, Point point)
+    {
+        var item = GetItemAtPoint(list, point);
+        if (item is not null)
+            return item;
+
+        FileItemViewModel? nearest = null;
+        var nearestDistance = double.MaxValue;
+        foreach (var container in list.GetVisualDescendants().OfType<ListBoxItem>())
+        {
+            if (container.DataContext is not FileItemViewModel candidate || candidate.IsGroupHeader)
+                continue;
+            var origin = container.TranslatePoint(new Point(0, 0), list);
+            if (origin is null)
+                continue;
+
+            var bounds = new Rect(origin.Value, container.Bounds.Size);
+            var dx = point.X < bounds.Left
+                ? bounds.Left - point.X
+                : point.X > bounds.Right ? point.X - bounds.Right : 0;
+            var dy = point.Y < bounds.Top
+                ? bounds.Top - point.Y
+                : point.Y > bounds.Bottom ? point.Y - bounds.Bottom : 0;
+            if (dx > 8 || dy > 8)
+                continue;
+
+            var distance = dx * dx + dy * dy;
+            if (distance >= nearestDistance)
+                continue;
+            nearestDistance = distance;
+            nearest = candidate;
+        }
+
+        return nearest;
+    }
+
+    private void SetDragTargetHighlight(ListBox? list, FileItemViewModel? item)
+    {
+        ListBoxItem? container = null;
+        if (list is not null && item is not null)
+        {
+            container = list.GetVisualDescendants().OfType<ListBoxItem>()
+                .FirstOrDefault(candidate => ReferenceEquals(candidate.DataContext, item));
+        }
+
+        if (ReferenceEquals(container, _dragTargetContainer))
+            return;
+
+        if (_dragTargetContainer is not null)
+            _dragTargetContainer.Classes.Remove("dragtarget");
+        _dragTargetContainer = container;
+        _dragTargetContainer?.Classes.Add("dragtarget");
+    }
+
+    private void ClearDragTargetHighlight()
+    {
+        if (_dragTargetContainer is null)
+            return;
+        _dragTargetContainer.Classes.Remove("dragtarget");
+        _dragTargetContainer = null;
+    }
+
+    private void SetDragListClass(ListBox? list, bool active)
+    {
+        if (list is null)
+            return;
+        if (active)
+        {
+            if (!list.Classes.Contains("draggingdrop"))
+                list.Classes.Add("draggingdrop");
+        }
+        else
+        {
+            list.Classes.Remove("draggingdrop");
+        }
+    }
+
+    private void ClearDragListClasses()
+    {
+        FileList.Classes.Remove("draggingdrop");
+        FileGrid.Classes.Remove("draggingdrop");
+    }
 
     private void OnFilePointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -639,6 +748,8 @@ public partial class PaneView : UserControl
         {
             e.DragEffects = DragDropEffects.None;
             ClearDropContext();
+            ClearDragTargetHighlight();
+            ClearDragListClasses();
             return;
         }
 
@@ -646,11 +757,16 @@ public partial class PaneView : UserControl
         var sources = payload?.Sources;
         if (!FileDropHelper.HasData(e.DataTransfer, payload))
         {
-            e.DragEffects = DragDropEffects.None;
+            _dropEffect = DragDropEffects.None;
+            e.DragEffects = _dropEffect;
             ClearDropContext();
+            ClearDragTargetHighlight();
+            ClearDragListClasses();
             _pane.SetDropTarget(false);
             return;
         }
+
+        SetDragListClass(sender as ListBox ?? GetActiveList(), true);
 
         if (_pane.IsTrash)
         {
@@ -663,18 +779,22 @@ public partial class PaneView : UserControl
                     : _pane.Services.Trash.IsSupported && FileDropHelper.IsTrashable(sources);
             if (!canTrash)
             {
-                e.DragEffects = DragDropEffects.None;
+                _dropEffect = DragDropEffects.None;
+                e.DragEffects = _dropEffect;
                 ClearDropContext();
+                ClearDragTargetHighlight();
                 _pane.SetDropTarget(false);
                 return;
             }
 
+            ClearDragTargetHighlight();
             _dropSources = sources ?? [];
             _dropExternal = payload is null;
             _dropTrash = true;
             _dropDestination = null;
             _dropDestinationLabel = null;
-            e.DragEffects = DragDropEffects.Move;
+            _dropEffect = DragDropEffects.Move;
+            e.DragEffects = _dropEffect;
             _pane.SetDropTarget(true, destination: L10n.T(shift ? "永久删除" : "回收站"),
                 trash: true, permanent: shift);
             e.Handled = true;
@@ -682,7 +802,11 @@ public partial class PaneView : UserControl
         }
 
         var list = sender as ListBox ?? GetActiveList();
-        var target = list is null ? null : GetItemAtPoint(list, e.GetPosition(list));
+        var target = list is null ? null : GetDragItemAtPoint(list, e.GetPosition(list));
+        if (target is { IsGroupHeader: true })
+            target = null;
+
+        SetDragTargetHighlight(list, target);
         var destination = target is { IsDirectory: true } ? target.Path : _pane.CurrentPath;
         var destinationLabel = target is { IsDirectory: true }
             ? _pane.FileSystem.GetDisplayPath(destination)
@@ -691,9 +815,14 @@ public partial class PaneView : UserControl
 
         if (move && FileDropHelper.IsNoOpMove(sources ?? [], _pane.FileSystem, destination))
         {
-            ClearDropContext();
-            _pane.SetDropTarget(false);
-            e.DragEffects = DragDropEffects.None;
+            _dropSources = sources ?? [];
+            _dropExternal = payload is null;
+            _dropTrash = false;
+            _dropDestination = destination;
+            _dropDestinationLabel = destinationLabel;
+            _dropEffect = DragDropEffects.None;
+            e.DragEffects = _dropEffect;
+            _pane.SetDropTarget(true, destination: destinationLabel, noOp: true);
             e.Handled = true;
             return;
         }
@@ -704,7 +833,8 @@ public partial class PaneView : UserControl
         _dropDestination = destination;
         _dropDestinationLabel = destinationLabel;
 
-        e.DragEffects = move ? DragDropEffects.Move : DragDropEffects.Copy;
+        _dropEffect = move ? DragDropEffects.Move : DragDropEffects.Copy;
+        e.DragEffects = _dropEffect;
         _pane.SetDropTarget(true, move, destinationLabel);
         e.Handled = true;
     }
@@ -717,13 +847,13 @@ public partial class PaneView : UserControl
         _dropClearTimer.Stop();
 
         // Avalonia can raise DragLeave while the pointer is still inside the
-        // list (for example when crossing a child visual). Clearing the
-        // overlay here causes a very visible off/on flicker; only clear when
-        // the pointer actually leaves the list.
+        // list (for example when crossing a child visual or a row margin).
+        // Clearing the overlay here causes a visible off/on flicker; only
+        // clear when the pointer actually leaves the list.
         if (sender is Control control)
         {
             var position = e.GetPosition(control);
-            if (new Rect(control.Bounds.Size).Contains(position))
+            if (new Rect(control.Bounds.Size).Inflate(4).Contains(position))
                 return;
         }
 
@@ -739,6 +869,8 @@ public partial class PaneView : UserControl
 
         _dropClearTimer.Stop();
         ClearDropContext();
+        ClearDragTargetHighlight();
+        ClearDragListClasses();
         _pane.SetDropTarget(false);
         e.Handled = true;
 
@@ -758,7 +890,9 @@ public partial class PaneView : UserControl
             }
 
             var list = sender as ListBox ?? GetActiveList();
-            var target = list is null ? null : GetItemAtPoint(list, e.GetPosition(list));
+            var target = list is null ? null : GetDragItemAtPoint(list, e.GetPosition(list));
+            if (target is { IsGroupHeader: true })
+                target = null;
             var destination = target is { IsDirectory: true } ? target.Path : _pane.CurrentPath;
             var move = FileDropHelper.IsMove(e.KeyModifiers, sources, _pane.FileSystem.Id,
                 FileDropHelper.GetPayload(e.DataTransfer) is not { Sources.Count: > 0 });

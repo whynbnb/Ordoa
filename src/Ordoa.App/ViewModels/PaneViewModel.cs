@@ -331,6 +331,9 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private bool _dropShowsModifiers;
 
     [ObservableProperty]
+    private bool _dropIsNoOp;
+
+    [ObservableProperty]
     private bool _isActive;
 
     /// <summary>True while this pane shares a tab with a second pane.</summary>
@@ -3791,25 +3794,29 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     public void Deactivate() => IsActive = false;
 
     public void SetDropTarget(bool value, bool move = false, string? destination = null,
-        bool trash = false, bool permanent = false)
+        bool trash = false, bool permanent = false, bool noOp = false)
     {
+        var isNoOp = value && noOp && !trash && !permanent;
         var hint = !value
             ? string.Empty
             : permanent
                 ? L10n.T("松开以永久删除")
                 : trash ? L10n.T("松开以移到回收站")
+                : isNoOp ? L10n.T("无操作")
                 : move ? L10n.T("松开以移动到") : L10n.T("松开以复制到");
         var destinationText = value ? destination ?? string.Empty : string.Empty;
-        var showsModifiers = value && !trash && !permanent;
+        var showsModifiers = value && !trash && !permanent && !isNoOp;
 
         if (IsDropTarget == value && DropHint == hint &&
-            DropDestination == destinationText && DropShowsModifiers == showsModifiers)
+            DropDestination == destinationText && DropShowsModifiers == showsModifiers &&
+            DropIsNoOp == isNoOp)
             return;
 
         IsDropTarget = value;
         DropHint = hint;
         DropDestination = destinationText;
         DropShowsModifiers = showsModifiers;
+        DropIsNoOp = isNoOp;
     }
 
     public IReadOnlyList<FileItemViewModel> SelectedItems => _selected;

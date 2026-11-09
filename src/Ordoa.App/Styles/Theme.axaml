@@ -198,6 +198,17 @@
   <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
   </Style>
+  <!-- Keep the row under a drag stable while the pointer crosses the small
+       margin between rows. -->
+  <Style Selector="ListBoxItem.dragtarget /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+  </Style>
+  <!-- While a drag is active the stable dragtarget class owns the row
+       highlight; the per-row hover state would otherwise add a second
+       highlight and flicker in the gaps. -->
+  <Style Selector="ListBox.draggingdrop ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
   </Style>

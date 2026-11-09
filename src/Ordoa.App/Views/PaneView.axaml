@@ -853,8 +853,12 @@
               BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="4"
               Margin="4">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+          <Path Data="{StaticResource IconNoOperation}" Width="28" Height="28" Stretch="Uniform"
+                Fill="{DynamicResource WarningBrush}" HorizontalAlignment="Center"
+                IsVisible="{Binding DropIsNoOp}" />
           <Path Data="{StaticResource IconDownload}" Width="28" Height="28" Stretch="Uniform"
-                Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
+                Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center"
+                IsVisible="{Binding !DropIsNoOp}" />
           <TextBlock Text="{Binding DropHint}" HorizontalAlignment="Center" FontWeight="SemiBold" />
           <TextBlock Text="{Binding DropDestination}" HorizontalAlignment="Center" Classes="caption"
                      TextTrimming="CharacterEllipsis" MaxWidth="360"

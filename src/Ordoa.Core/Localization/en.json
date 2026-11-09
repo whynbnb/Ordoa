@@ -1602,5 +1602,6 @@
  "审核模式。": "Audit mode.",
  "无法检测。": "Unable to detect.",
  "开启后，写入桌面、文档等受保护目录可能被拦截；可在 Windows 安全中心中允许 Ordoa。": "When enabled, writes to protected folders such as Desktop and Documents may be blocked; allow Ordoa in Windows Security.",
- "打开 Windows 安全中心": "Open Windows Security"
+ "打开 Windows 安全中心": "Open Windows Security",
+ "无操作": "No operation"
 }
