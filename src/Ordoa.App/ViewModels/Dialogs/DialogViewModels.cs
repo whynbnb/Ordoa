@@ -892,6 +892,8 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         UpdateShortcutConflicts();
         ReloadConnections();
         ReloadTerminals();
+        RefreshMacPermissions();
+        RefreshWindowsPermissions();
 
         foreach (var path in settings.CustomSidebarPaths ?? [])
             CustomPaths.Add(new CustomPathViewModel { Path = path });
@@ -1389,6 +1391,24 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
 
     [ObservableProperty]
     private string _platformIntegrationStatus = string.Empty;
+
+    [ObservableProperty]
+    private string _fullDiskAccessStatus = string.Empty;
+
+    [ObservableProperty]
+    private string _finderAutomationStatus = string.Empty;
+
+    [ObservableProperty]
+    private bool _isRequestingFinderAutomation;
+
+    [ObservableProperty]
+    private string _windowsElevationStatus = string.Empty;
+
+    [ObservableProperty]
+    private string _windowsRecycleBinStatus = string.Empty;
+
+    [ObservableProperty]
+    private string _windowsControlledFolderStatus = string.Empty;
 
     [ObservableProperty]
     private bool _enableElevatedOperations;
@@ -1924,6 +1944,77 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
             ? L10n.T("系统菜单集成已安装。")
             : L10n.T("系统菜单集成未安装。");
     }
+
+    public void RefreshMacPermissions()
+    {
+        if (!IsMacOS)
+        {
+            FullDiskAccessStatus = string.Empty;
+            FinderAutomationStatus = string.Empty;
+            return;
+        }
+
+        FullDiskAccessStatus = DescribeMacPermission(MacPermissions.CheckFullDiskAccess(), fullDiskAccess: true);
+        FinderAutomationStatus = DescribeMacPermission(MacPermissions.CheckFinderAutomation(), fullDiskAccess: false);
+    }
+
+    public void RefreshWindowsPermissions()
+    {
+        if (!IsWindows)
+        {
+            WindowsElevationStatus = string.Empty;
+            WindowsRecycleBinStatus = string.Empty;
+            WindowsControlledFolderStatus = string.Empty;
+            return;
+        }
+
+        WindowsElevationStatus = WindowsPermissions.IsElevated
+            ? L10n.T("当前以管理员身份运行。")
+            : L10n.T("当前以标准用户权限运行。Windows 没有统一的文件访问权限申请入口；遇到「拒绝访问」时，可在右键菜单中使用管理员操作。");
+
+        WindowsRecycleBinStatus = WindowsPermissions.CheckRecycleBinPolicy() switch
+        {
+            WindowsRecycleBinPolicy.Enabled => L10n.T("回收站已启用。"),
+            WindowsRecycleBinPolicy.SomeDrivesBypass => L10n.T("部分磁盘已设置为直接永久删除，不会进入回收站。"),
+            WindowsRecycleBinPolicy.Disabled => L10n.T("回收站已被策略关闭；删除将直接永久删除。"),
+            _ => L10n.T("无法检测回收站策略。"),
+        };
+
+        WindowsControlledFolderStatus = WindowsPermissions.CheckControlledFolderAccess() switch
+        {
+            WindowsControlledFolderAccess.Disabled => L10n.T("未开启。"),
+            WindowsControlledFolderAccess.Enabled => L10n.T("已开启。如果写入桌面、文档等目录被拦截，请在 Windows 安全中心中允许 Ordoa。"),
+            WindowsControlledFolderAccess.Audit => L10n.T("审核模式。"),
+            _ => L10n.T("无法检测。"),
+        };
+    }
+
+    public async Task RequestFinderAutomationAsync(TrashService? trash)
+    {
+        if (trash is null || IsRequestingFinderAutomation)
+            return;
+
+        IsRequestingFinderAutomation = true;
+        try
+        {
+            await trash.RequestFinderAutomationAsync().ConfigureAwait(true);
+            RefreshMacPermissions();
+        }
+        finally
+        {
+            IsRequestingFinderAutomation = false;
+        }
+    }
+
+    private static string DescribeMacPermission(MacPermissionState state, bool fullDiskAccess)
+        => state switch
+        {
+            MacPermissionState.Granted => L10n.T("已授权"),
+            MacPermissionState.Denied or MacPermissionState.NotDetermined => fullDiskAccess
+                ? L10n.T("未授权，请在系统设置 → 隐私与安全性 → 完全磁盘访问权限中开启 Ordoa。")
+                : L10n.T("未授权，请点击「请求授权」，或在系统设置 → 隐私与安全性 → 自动化中开启 Ordoa。"),
+            _ => L10n.T("无法检测当前状态。"),
+        };
 
     public async Task ApplyPlatformIntegrationAsync()
     {

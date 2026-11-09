@@ -19,6 +19,21 @@ public sealed class ShellLauncher
         });
     }
 
+    public Task OpenWindowsRecycleBinAsync()
+    {
+        return Task.Run(() =>
+        {
+            if (!OperatingSystem.IsWindows())
+                return;
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = "shell:RecycleBinFolder",
+                UseShellExecute = true,
+            });
+        });
+    }
+
     public Task<bool> OpenTerminalAsync(string directory)
     {
         return Task.Run(() =>

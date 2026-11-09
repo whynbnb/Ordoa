@@ -42,6 +42,8 @@ public sealed partial class TrashService
             return [];
         if (OperatingSystem.IsWindows())
             return await GetWindowsEntriesAsync(cancellationToken).ConfigureAwait(false);
+        if (OperatingSystem.IsMacOS())
+            return await GetMacEntriesAsync(cancellationToken).ConfigureAwait(false);
 
         var result = new List<TrashEntry>();
         foreach (var location in GetTrashLocations())
@@ -97,6 +99,8 @@ public sealed partial class TrashService
             throw new NotSupportedException(L10n.T("当前平台不支持回收站"));
         if (OperatingSystem.IsWindows())
             return MoveToWindowsTrashAsync(path, cancellationToken);
+        if (OperatingSystem.IsMacOS())
+            return MoveToMacTrashAsync(path, cancellationToken);
 
         return Task.Run(() =>
         {
@@ -146,7 +150,11 @@ public sealed partial class TrashService
     }
 
     public Task<string> RestoreAsync(TrashEntry entry, CancellationToken cancellationToken = default)
-        => RestoreAsync(entry.TrashPath, cancellationToken);
+    {
+        if (OperatingSystem.IsWindows())
+            return RestoreWindowsEntryAsync(entry, cancellationToken);
+        return RestoreAsync(entry.TrashPath, cancellationToken);
+    }
 
     public Task<string> RestoreAsync(string trashPath, CancellationToken cancellationToken = default)
     {
@@ -154,6 +162,8 @@ public sealed partial class TrashService
             throw new NotSupportedException(L10n.T("当前平台不支持回收站"));
         if (OperatingSystem.IsWindows())
             return RestoreWindowsEntryAsync(trashPath, cancellationToken);
+        if (OperatingSystem.IsMacOS())
+            return RestoreMacEntryAsync(trashPath, cancellationToken);
 
         return Task.Run(() =>
         {
@@ -184,6 +194,20 @@ public sealed partial class TrashService
 
     public Task DeletePermanentlyAsync(string trashPath, CancellationToken cancellationToken = default)
     {
+        if (OperatingSystem.IsMacOS())
+            return DeleteMacPermanentlyAsync(trashPath, cancellationToken);
+        if (OperatingSystem.IsWindows())
+        {
+            return Task.Run(() =>
+            {
+                if (Directory.Exists(trashPath) && new DirectoryInfo(trashPath).LinkTarget is null)
+                    Directory.Delete(trashPath, true);
+                else if (File.Exists(trashPath))
+                    File.Delete(trashPath);
+                DeleteWindowsMetadata(trashPath);
+            }, cancellationToken);
+        }
+
         return Task.Run(() =>
         {
             if (Directory.Exists(trashPath) && new DirectoryInfo(trashPath).LinkTarget is null)
@@ -200,6 +224,8 @@ public sealed partial class TrashService
     {
         if (OperatingSystem.IsWindows())
             return Task.Run(() => EmptyWindowsTrash(), cancellationToken);
+        if (OperatingSystem.IsMacOS())
+            return EmptyMacTrashAsync(cancellationToken);
 
         return Task.Run(() =>
         {

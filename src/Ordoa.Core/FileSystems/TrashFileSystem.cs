@@ -15,6 +15,8 @@ public sealed class TrashFileSystem : FileSystemBase
         _trash = trash;
     }
 
+    public override bool IsLocal => true;
+
     public override FileSystemCapabilities Capabilities =>
         FileSystemCapabilities.List | FileSystemCapabilities.Read | FileSystemCapabilities.Delete;
 

@@ -1070,6 +1070,71 @@
               </Grid>
             </StackPanel>
 
+            <Border Classes="divider" IsVisible="{Binding IsMacOS}" />
+
+            <TextBlock Text="{loc:Tr 隐私与权限}" Classes="section" IsVisible="{Binding IsMacOS}" />
+            <StackPanel Spacing="14" IsVisible="{Binding IsMacOS}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 完全磁盘访问权限}" />
+                <TextBlock Text="{Binding FullDiskAccessStatus}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Classes="fieldhint" TextWrapping="Wrap"
+                           Text="{loc:Tr 开启后 Ordoa 可直接读取 ~/.Trash；修改后需要重启 Ordoa。未开启时会回退到 Finder 自动化。}" />
+                <Button Classes="subtle" HorizontalAlignment="Left"
+                        Content="{loc:Tr 打开完全磁盘访问权限设置}"
+                        Click="OnOpenFullDiskAccessClick" />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr Finder 自动化权限}" />
+                <TextBlock Text="{Binding FinderAutomationStatus}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Classes="fieldhint" TextWrapping="Wrap"
+                           Text="{loc:Tr 用于在未开启完全磁盘访问权限时，通过 Finder 列出、恢复和清空回收站。}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="subtle" Content="{loc:Tr 请求授权}"
+                          IsEnabled="{Binding !IsRequestingFinderAutomation}"
+                          Click="OnRequestFinderAutomationClick" />
+                  <Button Classes="subtle" Content="{loc:Tr 打开自动化设置}"
+                          Click="OnOpenAutomationSettingsClick" />
+                  <Button Classes="subtle" Content="{loc:Tr 刷新状态}"
+                          Click="OnRefreshMacPermissionsClick" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
+            <Border Classes="divider" IsVisible="{Binding IsWindows}" />
+
+            <TextBlock Text="{loc:Tr 权限与回收站}" Classes="section" IsVisible="{Binding IsWindows}" />
+            <StackPanel Spacing="14" IsVisible="{Binding IsWindows}">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 当前权限}" />
+                <TextBlock Text="{Binding WindowsElevationStatus}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Classes="fieldhint" TextWrapping="Wrap"
+                           Text="{loc:Tr Windows 按文件或文件夹的 ACL 授权，没有统一的文件访问权限申请入口。需要访问受保护目录时，可开启「管理员操作」并从右键菜单提权执行。}" />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 回收站策略}" />
+                <TextBlock Text="{Binding WindowsRecycleBinStatus}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Classes="fieldhint" TextWrapping="Wrap"
+                           Text="{loc:Tr 回收站不需要单独授权。若删除没有进入回收站，通常是磁盘策略、网络位置、可移动磁盘或路径过长导致的。}" />
+                <Button Classes="subtle" Content="{loc:Tr 打开回收站}"
+                        Click="OnOpenRecycleBinClick" HorizontalAlignment="Left" />
+              </StackPanel>
+
+              <StackPanel Spacing="4">
+                <TextBlock Text="{loc:Tr 受控文件夹访问}" />
+                <TextBlock Text="{Binding WindowsControlledFolderStatus}" Classes="caption" TextWrapping="Wrap" />
+                <TextBlock Classes="fieldhint" TextWrapping="Wrap"
+                           Text="{loc:Tr 开启后，写入桌面、文档等受保护目录可能被拦截；可在 Windows 安全中心中允许 Ordoa。}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="subtle" Content="{loc:Tr 打开 Windows 安全中心}"
+                          Click="OnOpenWindowsSecurityClick" />
+                  <Button Classes="subtle" Content="{loc:Tr 刷新状态}"
+                          Click="OnRefreshWindowsPermissionsClick" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+
             <Border Classes="divider" IsVisible="{Binding IsPlatformIntegrationSupported}" />
 
             <TextBlock Text="{loc:Tr 系统菜单集成}" Classes="section"

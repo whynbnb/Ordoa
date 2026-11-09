@@ -820,8 +820,20 @@
           <Path Data="{StaticResource IconWarning}" Width="30" Height="30" Stretch="Uniform"
                 Fill="{DynamicResource WarningBrush}" HorizontalAlignment="Center" />
           <TextBlock Text="{Binding ErrorMessage}" TextAlignment="Center" TextWrapping="Wrap" />
-          <Button Classes="subtle" Content="{loc:Tr 重试}" HorizontalAlignment="Center"
-                  Command="{Binding RefreshCommand}" />
+          <TextBlock IsVisible="{Binding ShowTrashPermissionHelp}"
+                     Text="{loc:Tr 授予完全磁盘访问权限后请重启 Ordoa；也可以点击「允许控制 Finder」直接请求自动化权限。}"
+                     Classes="caption" TextAlignment="Center" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <Button Classes="subtle" Content="{loc:Tr 重试}" HorizontalAlignment="Center"
+                    Command="{Binding RefreshCommand}" />
+            <Button Classes="subtle" Content="{loc:Tr 允许控制 Finder}"
+                    IsVisible="{Binding ShowTrashPermissionHelp}"
+                    IsEnabled="{Binding CanRequestTrashPermission}"
+                    Command="{Binding RequestTrashPermissionCommand}" />
+            <Button Classes="subtle" Content="{loc:Tr 打开系统设置}"
+                    IsVisible="{Binding ShowTrashPermissionHelp}"
+                    Command="{Binding OpenTrashPermissionSettingsCommand}" />
+          </StackPanel>
         </StackPanel>
       </Border>
 

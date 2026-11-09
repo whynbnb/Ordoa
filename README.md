@@ -142,7 +142,7 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - The operation history window records this session's copies, moves, deletes, trash operations, and restores, including success/failure counts and error details.
 - The undo history panel shows undoable and redoable steps with timestamps and can perform undo/redo directly.
 - Conflict handling: replace, skip, keep both (auto-rename), and apply to all.
-- Trash: Linux fully implements the freedesktop.org Trash specification (home trash and `.Trash-$uid` / `.Trash/$uid`) with restore, permanent delete, and empty; macOS uses `~/.Trash` and keeps restore information; Windows uses the system Recycle Bin.
+- Trash: Linux fully implements the freedesktop.org Trash specification (home trash and `.Trash-$uid` / `.Trash/$uid`) with restore, permanent delete, and empty; macOS uses the Finder Trash and `/usr/bin/trash`, falls back to Finder automation when Full Disk Access is not granted, and keeps Ordoa restore information; Windows uses the system Recycle Bin, with a direct `$I`/`$R` parser as a fallback when `Shell.Application` is unavailable. Settings → System & Integration → Permissions & Recycle Bin reports elevation, the Recycle Bin policy, and Controlled Folder Access state.
 - Compression: ZIP, tar, tar.gz, tar.zst, tar.xz, and 7z; 7z supports compression level, split size, and optional password/header encryption; zstd/xz use the optional system command-line tools. Extraction validates paths and rejects zip-slip and archive links.
 - Legacy ZIP filename encodings are detected automatically (UTF-8, GBK, Shift-JIS, CP437) and can be overridden in Settings for archives written without the UTF-8 flag.
 - SSH config import reads concrete Host aliases, HostName, User, Port, IdentityFile and ProxyJump; Include globs and simple Match blocks are supported. Complex exec/localnetwork conditions are intentionally ignored.
@@ -486,7 +486,7 @@ tests/Ordoa.Core.Tests
 
 ## Known limitations
 
-- Trash: Linux fully supports browsing, restoring, and emptying; macOS uses the Finder Trash while keeping Ordoa restore information; Windows uses the system Recycle Bin, whose browsing and restore depend on the Shell and may be unavailable in restricted sessions.
+- Trash: Linux fully supports browsing, restoring, and emptying. On macOS, `~/.Trash` is protected by TCC: Ordoa moves items with the system `trash` helper and asks Finder for listing/restore when Full Disk Access is not granted. Settings → System & Integration → Privacy & permissions shows the current Full Disk Access and Finder Automation status and links to the matching System Settings panes. On Windows, browsing and restore normally use the Shell; a direct `$Recycle.Bin/$I` parser keeps them working when `Shell.Application` is unavailable.
 - SMB uses port 445 and does not yet support SMB over QUIC, encryption-required shares, or DFS redirection.
 - SFTP known_hosts is read-only and is never written back to `~/.ssh/known_hosts`; unknown hosts have their fingerprints stored in Ordoa's connection profile. SSH `Include`, `Match`, wildcard hosts and ProxyJump execution are not fully supported.
 - WebDAV currently supports Basic authentication only; Digest, OAuth, and chunked uploads are not implemented.

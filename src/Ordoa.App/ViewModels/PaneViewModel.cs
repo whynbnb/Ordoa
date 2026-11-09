@@ -60,6 +60,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private List<string> _millerSelectionChain = [];
     private readonly HashSet<string> _expandedTreePaths = new(StringComparer.Ordinal);
     private bool _isReconnecting;
+    private bool _showTrashPermissionHelp;
+    private bool _isRequestingTrashPermission;
     private bool _disposed;
 
     public PaneViewModel(AppServices services, IFileSystem fileSystem, string path)
@@ -525,7 +527,12 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     public TerminalProfile? EnabledHerdr => _services.Terminals.GetEnabledHerdr();
     public IReadOnlyList<CustomCommand> ContextCustomCommands => _services.CustomCommands.GetContextMenuCommands();
     public IReadOnlyList<string> SelectedPaths => _selected.Select(item => item.Entry.Path).ToList();
-    public bool CanRestore => IsTrash && HasSelection;
+    public bool CanRestore => IsTrash && _selected.Any(item =>
+        _trashEntries.Any(entry =>
+            string.Equals(entry.TrashPath, item.Path, StringComparison.Ordinal) &&
+            !string.IsNullOrEmpty(entry.OriginalPath)));
+    public bool ShowTrashPermissionHelp => _showTrashPermissionHelp;
+    public bool CanRequestTrashPermission => !_isRequestingTrashPermission;
     public bool CanCalculateFolderSize => FileSystem.IsLocal && !IsTrash &&
                                           _selected.Any(item => item.IsDirectory);
     public bool CanCreateLink => FileSystem.IsLocal && !IsTrash && SelectedCount == 1 &&
@@ -580,6 +587,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         HasError = false;
         ErrorMessage = null;
         IsEmpty = false;
+        SetTrashPermissionHelp(false);
 
         try
         {
@@ -587,15 +595,26 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 FilterText = string.Empty;
 
             var latencyStart = IsRemote ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-            var entries = await FileSystem.ListAsync(CurrentPath, cancellationToken).ConfigureAwait(true);
+            IReadOnlyList<FileEntry> entries;
+            if (IsTrash)
+            {
+                // Listing the trash once is enough: the virtual file system
+                // and the restore metadata come from the same snapshot, and on
+                // macOS the fallback uses AppleScript, which is not free.
+                _trashEntries = await _services.Trash.GetEntriesAsync(cancellationToken)
+                    .ConfigureAwait(true);
+                entries = _trashEntries.Select(entry => entry.Entry).ToList();
+            }
+            else
+            {
+                entries = await FileSystem.ListAsync(CurrentPath, cancellationToken).ConfigureAwait(true);
+                _trashEntries = [];
+            }
+
             if (IsRemote)
                 UpdateRemoteLatency(System.Diagnostics.Stopwatch.GetElapsedTime(latencyStart));
             if (version != _loadVersion || cancellationToken.IsCancellationRequested)
                 return;
-
-            _trashEntries = IsTrash
-                ? await _services.Trash.GetEntriesAsync(cancellationToken).ConfigureAwait(true)
-                : [];
 
             _entries.Clear();
             foreach (var entry in entries)
@@ -661,7 +680,11 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             _entries.Clear();
             VisibleItems = [];
             HasError = true;
-            ErrorMessage = FriendlyError(ex);
+            var trashPermissionError = IsTrash && ex is UnauthorizedAccessException;
+            SetTrashPermissionHelp(trashPermissionError);
+            ErrorMessage = trashPermissionError
+                ? L10n.T("无法访问「回收站」。请授予「完全磁盘访问权限」，或允许 Ordoa 控制 Finder 后重试。")
+                : FriendlyError(ex);
             Title = IsTrash ? L10n.T("回收站") : FileSystem.GetName(CurrentPath);
         }
         finally
@@ -941,6 +964,49 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private Task Refresh() => RefreshAsync();
+
+    [RelayCommand]
+    private Task OpenTrashPermissionSettingsAsync()
+        => OperatingSystem.IsMacOS()
+            ? _services.Shell.OpenAsync(
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
+            : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task RequestTrashPermissionAsync()
+    {
+        if (_isRequestingTrashPermission)
+            return;
+
+        _isRequestingTrashPermission = true;
+        OnPropertyChanged(nameof(CanRequestTrashPermission));
+        try
+        {
+            if (await _services.Trash.RequestFinderAutomationAsync().ConfigureAwait(true))
+            {
+                SetTrashPermissionHelp(false);
+                await RefreshAsync().ConfigureAwait(true);
+                return;
+            }
+
+            Toast(L10n.T("未获得 Finder 权限"),
+                L10n.T("请在系统设置 → 隐私与安全性 → 自动化中允许 Ordoa 控制 Finder，或授予完全磁盘访问权限。"),
+                true);
+        }
+        finally
+        {
+            _isRequestingTrashPermission = false;
+            OnPropertyChanged(nameof(CanRequestTrashPermission));
+        }
+    }
+
+    private void SetTrashPermissionHelp(bool value)
+    {
+        if (_showTrashPermissionHelp == value)
+            return;
+        _showTrashPermissionHelp = value;
+        OnPropertyChanged(nameof(ShowTrashPermissionHelp));
+    }
 
     [RelayCommand]
     private void ToggleView() => ViewMode = ViewMode == ViewKind.Grid
@@ -1664,12 +1730,17 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             return;
 
         var entries = _selected
-            .Select(item => _trashEntries.FirstOrDefault(e => string.Equals(e.TrashPath, item.Path, StringComparison.Ordinal)))
+            .Select(item => _trashEntries.FirstOrDefault(e =>
+                string.Equals(e.TrashPath, item.Path, StringComparison.Ordinal) &&
+                !string.IsNullOrEmpty(e.OriginalPath)))
             .Where(e => e is not null)
             .Cast<TrashEntry>()
             .ToList();
         if (entries.Count == 0)
+        {
+            Toast(L10n.T("无法恢复"), L10n.T("该项目缺少原始位置信息，请在系统回收站中手动还原。"), true);
             return;
+        }
 
         _services.Operations.Restore(entries);
         OperationStarted?.Invoke(this);

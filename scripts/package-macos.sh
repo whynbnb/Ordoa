@@ -64,6 +64,12 @@ package_dmg() {
   <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>Ordoa uses Finder to show and restore items in the Trash when Full Disk Access is not granted.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Ordoa needs access to browse and manage files on your Desktop.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Ordoa needs access to browse and manage files in your Documents folder.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Ordoa needs access to browse and manage files in your Downloads folder.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Ordoa needs access to browse files on network volumes you open.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Ordoa needs access to browse files on removable volumes you open.</string>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

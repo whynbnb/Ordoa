@@ -20,42 +20,115 @@ public sealed partial class TrashService
             if (!File.Exists(path) && !Directory.Exists(path))
                 throw new FileNotFoundException(L10n.T("要删除的项目不存在"), path);
 
-            var from = path + '\0' + '\0';
-            var buffer = Marshal.StringToHGlobalUni(from);
-            try
+            var isDirectory = Directory.Exists(path);
+            long size = 0;
+            DateTimeOffset modified = DateTimeOffset.Now;
+            if (!isDirectory)
             {
-                var operation = new ShFileOperation
+                try
                 {
-                    Function = FoDelete,
-                    From = buffer,
-                    Flags = FofAllowUndo | FofNoConfirmation | FofSilent | FofNoErrorUi,
-                };
-                var result = SHFileOperationW(ref operation);
-                if (result != 0 || operation.Aborted)
-                    throw new IOException(L10n.T("无法移到系统回收站"));
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(buffer);
+                    var info = new FileInfo(path);
+                    size = info.Length;
+                    modified = info.LastWriteTimeUtc;
+                }
+                catch { /* metadata is best effort */ }
             }
 
+            // MoveHere goes through the shell's recycle-bin folder, which is
+            // the most reliable way to let Explorer create the $I/$R pair.
+            // SHFileOperation is kept as a fallback for sessions where the
+            // Shell.Application object is unavailable.
+            var shellMoved = TryMoveToRecycleBinViaShell(path);
+            if (shellMoved)
+                WaitForWindowsRemoval(path, TimeSpan.FromSeconds(4));
+
+            if (File.Exists(path) || Directory.Exists(path))
+            {
+                var from = path + '\0' + '\0';
+                var buffer = Marshal.StringToHGlobalUni(from);
+                try
+                {
+                    var operation = new ShFileOperation
+                    {
+                        Function = FoDelete,
+                        From = buffer,
+                        // FOF_SILENT/FOF_NOERRORUI are deliberately not used:
+                        // they can make the shell abort an operation without
+                        // telling us why. FOF_WANTNUKEWARNING keeps a permanent
+                        // fallback visible to the user instead of losing data.
+                        Flags = FofAllowUndo | FofNoConfirmation | FofWantNukeWarning,
+                    };
+                    var result = SHFileOperationW(ref operation);
+                    if (result != 0 || operation.Aborted)
+                        throw new IOException(L10n.T("无法移到系统回收站"));
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+            }
+
+            WaitForWindowsRemoval(path, TimeSpan.FromSeconds(8));
             if (File.Exists(path) || Directory.Exists(path))
                 throw new IOException(L10n.T("无法移到系统回收站"));
 
-            var entry = FindWindowsEntry(path);
-            if (entry is not null)
-                return entry;
+            var found = ReadWindowsEntries(CancellationToken.None)
+                .FirstOrDefault(entry => string.Equals(entry.OriginalPath, path,
+                    StringComparison.OrdinalIgnoreCase));
+            if (found is not null)
+                return found;
 
-            return new TrashEntry(
-                new FileEntry
-                {
-                    Name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)),
-                    Path = path,
-                    Kind = EntryKind.File,
-                    OriginalPath = path,
-                },
-                WindowsLocation, path, string.Empty, path, DateTimeOffset.Now);
+            var entry = new FileEntry
+            {
+                Name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)),
+                Path = path,
+                Kind = isDirectory ? EntryKind.Directory : EntryKind.File,
+                Size = size,
+                Modified = modified,
+                DeletedAt = DateTimeOffset.Now,
+                OriginalPath = path,
+            };
+            return new TrashEntry(entry, WindowsLocation, path, string.Empty, path,
+                entry.DeletedAt ?? DateTimeOffset.Now);
         }, cancellationToken);
+    }
+
+    private static bool TryMoveToRecycleBinViaShell(string path)
+    {
+        dynamic? shell = null;
+        dynamic? bin = null;
+        try
+        {
+            var type = Type.GetTypeFromProgID("Shell.Application");
+            if (type is null)
+                return false;
+            shell = Activator.CreateInstance(type);
+            bin = shell?.NameSpace(10);
+            if (bin is null)
+                return false;
+            bin.MoveHere(path);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            ReleaseComObject(bin);
+            ReleaseComObject(shell);
+        }
+    }
+
+    private static void WaitForWindowsRemoval(string path, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (!File.Exists(path) && !Directory.Exists(path))
+                return;
+            Thread.Sleep(100);
+        }
     }
 
     private Task<IReadOnlyList<TrashEntry>> GetWindowsEntriesAsync(CancellationToken cancellationToken)
@@ -65,6 +138,38 @@ public sealed partial class TrashService
     }
 
     private static List<TrashEntry> ReadWindowsEntries(CancellationToken cancellationToken)
+    {
+        var shellEntries = ReadWindowsEntriesViaShell(cancellationToken);
+
+        // Shell.Application uses COM late binding. Reading the documented
+        // $Recycle.Bin/$I records directly both complements the shell (older
+        // versions occasionally hide the original location) and keeps the
+        // trash usable when the Shell or COM late binding is unavailable.
+        var directEntries = ReadWindowsEntriesDirectly(cancellationToken);
+        if (directEntries.Count == 0)
+            return shellEntries;
+        if (shellEntries.Count == 0)
+            return directEntries;
+
+        var byPath = new Dictionary<string, TrashEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in shellEntries)
+            byPath[entry.TrashPath] = entry;
+        foreach (var entry in directEntries)
+        {
+            if (!byPath.TryGetValue(entry.TrashPath, out var existing))
+            {
+                byPath[entry.TrashPath] = entry;
+                continue;
+            }
+
+            if (string.IsNullOrEmpty(existing.OriginalPath) && !string.IsNullOrEmpty(entry.OriginalPath))
+                byPath[entry.TrashPath] = entry;
+        }
+
+        return byPath.Values.OrderByDescending(entry => entry.DeletedAt).ToList();
+    }
+
+    private static List<TrashEntry> ReadWindowsEntriesViaShell(CancellationToken cancellationToken)
     {
         var result = new List<TrashEntry>();
         dynamic? shell = null;
@@ -85,22 +190,25 @@ public sealed partial class TrashService
                 try
                 {
                     var path = (string?)item.Path;
-                    if (string.IsNullOrEmpty(path) || !File.Exists(path) && !Directory.Exists(path))
+                    if (string.IsNullOrEmpty(path))
                         continue;
 
                     var name = (string?)item.Name ?? Path.GetFileName(path);
+                    if (string.IsNullOrEmpty(name))
+                        name = Path.GetFileName(path);
+
                     var deletedFrom = item.ExtendedProperty("System.Recycle.DeletedFrom") as string;
+                    if (string.IsNullOrWhiteSpace(deletedFrom))
+                        deletedFrom = ReadOriginalLocationFromInfoTip(item);
                     var original = string.IsNullOrWhiteSpace(deletedFrom)
-                        ? name
+                        ? string.Empty
                         : Path.Combine(deletedFrom, name);
+
                     var deletedAt = ReadWindowsDate(item, "System.Recycle.DateDeleted");
                     var isDirectory = (bool?)item.IsFolder ?? Directory.Exists(path);
                     long size = 0;
-                    if (!isDirectory)
-                    {
-                        try { size = (long?)item.Size ?? new FileInfo(path).Length; }
-                        catch { /* ignore */ }
-                    }
+                    try { size = (long?)item.Size ?? 0; }
+                    catch { /* the shell may not expose a size */ }
 
                     var file = new FileEntry
                     {
@@ -135,71 +243,325 @@ public sealed partial class TrashService
         return result.OrderByDescending(entry => entry.DeletedAt).ToList();
     }
 
-    private static TrashEntry? FindWindowsEntry(string originalPath)
+    private static string? ReadOriginalLocationFromInfoTip(dynamic item)
     {
-        return RunStaAsync<TrashEntry?>(() =>
+        // Older shell versions only expose the original folder through the
+        // localized "Original location" line of the infotip. The extended
+        // property above is preferred; this is a best-effort fallback.
+        try
         {
-            var entries = ReadWindowsEntries(CancellationToken.None);
-            return entries.FirstOrDefault(entry =>
-                string.Equals(entry.OriginalPath, originalPath, StringComparison.OrdinalIgnoreCase));
-        }, CancellationToken.None).GetAwaiter().GetResult();
+            var text = item.ExtendedProperty("infotip") as string;
+            if (string.IsNullOrWhiteSpace(text))
+                return null;
+            foreach (var line in text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var index = line.IndexOf(':');
+                if (index <= 0)
+                    continue;
+                var key = line[..index].Trim();
+                if (key.Contains("Original", StringComparison.OrdinalIgnoreCase) ||
+                    key.Contains("原位置", StringComparison.Ordinal) ||
+                    key.Contains("原始位置", StringComparison.Ordinal))
+                    return line[(index + 1)..].Trim();
+            }
+        }
+        catch
+        {
+            // Ignore shell property failures.
+        }
+
+        return null;
     }
 
+    private static List<TrashEntry> ReadWindowsEntriesDirectly(CancellationToken cancellationToken)
+    {
+        var result = new List<TrashEntry>();
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (!drive.IsReady ||
+                    drive.DriveType is not (DriveType.Fixed or DriveType.Removable))
+                    continue;
+            }
+            catch
+            {
+                continue;
+            }
+
+            var recycleRoot = Path.Combine(drive.RootDirectory.FullName, "$Recycle.Bin");
+            if (!Directory.Exists(recycleRoot))
+                continue;
+
+            List<string> sidDirectories;
+            try
+            {
+                sidDirectories = Directory.EnumerateDirectories(recycleRoot, "*",
+                    new EnumerationOptions
+                    {
+                        IgnoreInaccessible = true,
+                        AttributesToSkip = 0,
+                    }).ToList();
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var sidDirectory in sidDirectories)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    var options = new EnumerationOptions
+                    {
+                        IgnoreInaccessible = true,
+                        AttributesToSkip = 0,
+                        RecurseSubdirectories = false,
+                        ReturnSpecialDirectories = false,
+                        MatchType = MatchType.Simple,
+                    };
+                    foreach (var infoPath in Directory.EnumerateFiles(sidDirectory, "$I*", options))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        try
+                        {
+                            var name = Path.GetFileName(infoPath);
+                            if (name.Length < 3)
+                                continue;
+                            var payloadPath = Path.Combine(sidDirectory, "$R" + name[2..]);
+                            if (!File.Exists(payloadPath) && !Directory.Exists(payloadPath))
+                                continue;
+
+                            if (!WindowsRecycleInfo.TryParse(infoPath, out var originalPath,
+                                    out var originalSize, out var deletedAt))
+                                continue;
+
+                            var isDirectory = Directory.Exists(payloadPath);
+                            var displayName = Path.GetFileName(originalPath.TrimEnd('\\', '/'));
+                            if (string.IsNullOrEmpty(displayName))
+                                displayName = Path.GetFileName(payloadPath);
+                            long size = originalSize;
+                            if (isDirectory)
+                                size = 0;
+                            else if (size <= 0)
+                            {
+                                try { size = new FileInfo(payloadPath).Length; }
+                                catch { /* ignore */ }
+                            }
+
+                            var file = new FileEntry
+                            {
+                                Name = displayName,
+                                Path = payloadPath,
+                                Kind = isDirectory ? EntryKind.Directory : EntryKind.File,
+                                Size = size,
+                                Modified = deletedAt,
+                                DeletedAt = deletedAt,
+                                OriginalPath = originalPath,
+                                IsHidden = displayName.StartsWith('.'),
+                            };
+                            result.Add(new TrashEntry(file, WindowsLocation, payloadPath, infoPath,
+                                originalPath, deletedAt));
+                        }
+                        catch
+                        {
+                            // Skip malformed or inaccessible records.
+                        }
+                    }
+                }
+                catch
+                {
+                    // Another user's SID folder is normally inaccessible.
+                }
+            }
+        }
+
+        return result.OrderByDescending(entry => entry.DeletedAt).ToList();
+    }
+
+    private Task<string> RestoreWindowsEntryAsync(TrashEntry entry, CancellationToken cancellationToken)
+        => RestoreWindowsEntryCoreAsync(entry.TrashPath, entry.OriginalPath, cancellationToken);
+
     private Task<string> RestoreWindowsEntryAsync(string trashPath, CancellationToken cancellationToken)
+        => RestoreWindowsEntryCoreAsync(trashPath, string.Empty, cancellationToken);
+
+    private Task<string> RestoreWindowsEntryCoreAsync(string trashPath, string knownOriginalPath,
+        CancellationToken cancellationToken)
     {
         return RunStaAsync(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            dynamic? shell = null;
-            dynamic? bin = null;
-            try
+            var original = knownOriginalPath;
+            if (string.IsNullOrWhiteSpace(original))
             {
-                var type = Type.GetTypeFromProgID("Shell.Application");
-                if (type is null)
-                    throw new NotSupportedException(L10n.T("当前平台不支持回收站"));
-                shell = Activator.CreateInstance(type);
-                bin = shell?.NameSpace(10);
-                if (bin is null)
-                    throw new InvalidDataException(L10n.T("无法读取回收站信息文件"));
+                var found = ReadWindowsEntries(CancellationToken.None)
+                    .FirstOrDefault(entry => string.Equals(entry.TrashPath, trashPath,
+                        StringComparison.OrdinalIgnoreCase));
+                original = found?.OriginalPath ?? string.Empty;
+            }
 
-                foreach (dynamic item in bin.Items())
+            var destination = string.IsNullOrWhiteSpace(original) ? string.Empty : original;
+            if (!string.IsNullOrWhiteSpace(destination))
+                destination = MoveWindowsItemBack(trashPath, destination);
+
+            if (!string.IsNullOrEmpty(destination) &&
+                (File.Exists(destination) || Directory.Exists(destination)))
+                return destination;
+
+            // Direct moves can be denied by ACLs on the recycle-bin folder.
+            // Fall back to the shell's own Restore verb.
+            RestoreViaShellVerb(trashPath);
+
+            destination = string.IsNullOrWhiteSpace(original) ? string.Empty : original;
+            if (!string.IsNullOrWhiteSpace(destination))
+            {
+                WaitForWindowsPath(destination, TimeSpan.FromSeconds(5));
+                if (File.Exists(destination) || Directory.Exists(destination))
+                    return destination;
+            }
+
+            throw new IOException(L10n.T("恢复失败"));
+        }, cancellationToken);
+    }
+
+    private static string MoveWindowsItemBack(string trashPath, string destination)
+    {
+        var parent = Path.GetDirectoryName(destination);
+        if (!string.IsNullOrEmpty(parent))
+            Directory.CreateDirectory(parent);
+
+        if (File.Exists(destination) || Directory.Exists(destination))
+        {
+            var unique = GlobMatcher.SuggestFileName(Path.GetFileName(destination),
+                name =>
                 {
-                    if (!string.Equals((string?)item.Path, trashPath,
-                            StringComparison.OrdinalIgnoreCase))
-                        continue;
+                    var candidate = Path.Combine(parent ?? string.Empty, name);
+                    return File.Exists(candidate) || Directory.Exists(candidate);
+                });
+            destination = Path.Combine(parent ?? string.Empty, unique);
+        }
 
-                    var deletedFrom = item.ExtendedProperty("System.Recycle.DeletedFrom") as string;
-                    var name = (string?)item.Name ?? Path.GetFileName(trashPath);
-                    var original = string.IsNullOrWhiteSpace(deletedFrom)
-                        ? name
-                        : Path.Combine(deletedFrom, name);
+        try
+        {
+            if (Directory.Exists(trashPath) && new DirectoryInfo(trashPath).LinkTarget is null)
+                Directory.Move(trashPath, destination);
+            else
+                File.Move(trashPath, destination);
+            DeleteWindowsMetadata(trashPath);
+        }
+        catch
+        {
+            // Caller falls back to the shell verb.
+        }
 
-                    foreach (var verb in new[] { "undelete", "restore" })
+        return destination;
+    }
+
+    private static void RestoreViaShellVerb(string trashPath)
+    {
+        dynamic? shell = null;
+        dynamic? bin = null;
+        try
+        {
+            var type = Type.GetTypeFromProgID("Shell.Application");
+            if (type is null)
+                throw new NotSupportedException(L10n.T("当前平台不支持回收站"));
+            shell = Activator.CreateInstance(type);
+            bin = shell?.NameSpace(10);
+            if (bin is null)
+                throw new InvalidDataException(L10n.T("无法读取回收站信息文件"));
+
+            foreach (dynamic item in bin.Items())
+            {
+                string? path;
+                try { path = (string?)item.Path; }
+                catch { continue; }
+                if (!string.Equals(path, trashPath, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                foreach (var verb in new[] { "undelete", "restore" })
+                {
+                    try
                     {
-                        try
-                        {
-                            item.InvokeVerb(verb);
-                            Thread.Sleep(200);
-                            if (!File.Exists(trashPath) && !Directory.Exists(trashPath))
-                                return original;
-                        }
-                        catch
-                        {
-                            // Try the next verb.
-                        }
+                        item.InvokeVerb(verb);
+                        Thread.Sleep(200);
+                        if (!File.Exists(trashPath) && !Directory.Exists(trashPath))
+                            return;
                     }
-
-                    throw new IOException(L10n.T("恢复失败"));
+                    catch
+                    {
+                        // Try the next verb.
+                    }
                 }
 
-                throw new FileNotFoundException(L10n.T("要恢复的项目不存在"), trashPath);
+                // Localized shells expose localized names, so inspect the
+                // verbs instead of relying on InvokeVerb's canonical names.
+                try
+                {
+                    foreach (dynamic itemVerb in item.Verbs())
+                    {
+                        var name = (string?)itemVerb.Name ?? string.Empty;
+                        if (!IsRestoreVerb(name))
+                            continue;
+                        itemVerb.DoIt();
+                        Thread.Sleep(200);
+                        if (!File.Exists(trashPath) && !Directory.Exists(trashPath))
+                            return;
+                    }
+                }
+                catch
+                {
+                    // Fall through to the generic error below.
+                }
+
+                throw new IOException(L10n.T("恢复失败"));
             }
-            finally
-            {
-                ReleaseComObject(bin);
-                ReleaseComObject(shell);
-            }
-        }, cancellationToken);
+
+            throw new FileNotFoundException(L10n.T("要恢复的项目不存在"), trashPath);
+        }
+        finally
+        {
+            ReleaseComObject(bin);
+            ReleaseComObject(shell);
+        }
+    }
+
+    private static bool IsRestoreVerb(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
+        return name.Contains("restore", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("undelete", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("put back", StringComparison.OrdinalIgnoreCase) ||
+               name.Contains("还原", StringComparison.Ordinal) ||
+               name.Contains("恢复", StringComparison.Ordinal);
+    }
+
+    private static void WaitForWindowsPath(string path, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (File.Exists(path) || Directory.Exists(path))
+                return;
+            Thread.Sleep(100);
+        }
+    }
+
+    private static void DeleteWindowsMetadata(string trashPath)
+    {
+        if (string.IsNullOrWhiteSpace(trashPath))
+            return;
+        var name = Path.GetFileName(trashPath);
+        if (!name.StartsWith("$R", StringComparison.OrdinalIgnoreCase))
+            return;
+        var directory = Path.GetDirectoryName(trashPath);
+        if (string.IsNullOrEmpty(directory))
+            return;
+        var info = Path.Combine(directory, "$I" + name[2..]);
+        try { File.Delete(info); } catch { /* ignore */ }
     }
 
     private static void EmptyWindowsTrash()
@@ -228,6 +590,17 @@ public sealed partial class TrashService
                 DateTimeOffset.TryParse(text, CultureInfo.CurrentCulture,
                     DateTimeStyles.AssumeLocal, out var parsed))
                 return parsed;
+        }
+        catch
+        {
+            // Fall through to the shell's modification date.
+        }
+
+        try
+        {
+            var value = item.ModifyDate;
+            if (value is DateTime date)
+                return new DateTimeOffset(date);
         }
         catch
         {
@@ -267,10 +640,9 @@ public sealed partial class TrashService
     }
 
     private const uint FoDelete = 0x0003;
-    private const ushort FofSilent = 0x0004;
     private const ushort FofNoConfirmation = 0x0010;
     private const ushort FofAllowUndo = 0x0040;
-    private const ushort FofNoErrorUi = 0x0400;
+    private const ushort FofWantNukeWarning = 0x4000;
     private const uint SherbNoConfirmation = 0x00000001;
     private const uint SherbNoProgressUi = 0x00000002;
     private const uint SherbNoSound = 0x00000004;

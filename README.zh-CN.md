@@ -142,7 +142,7 @@
 - 操作历史窗口记录本次会话的复制、移动、删除、回收站和恢复操作，包含成功/失败数量与错误详情。
 - 撤销历史面板显示可撤销与可重做的步骤及时间，并可直接执行撤销或重做。
 - 冲突处理：替换、跳过、保留两者（自动改名）、对全部应用。
-- 回收站：Linux 完整实现 freedesktop.org Trash 规范（home trash 与 `.Trash-$uid` / `.Trash/$uid`），支持恢复、永久删除、清空；macOS 使用 `~/.Trash` 并保留恢复信息；Windows 使用系统回收站。
+- 回收站：Linux 完整实现 freedesktop.org Trash 规范（home trash 与 `.Trash-$uid` / `.Trash/$uid`），支持恢复、永久删除、清空；macOS 使用 Finder 回收站和 `/usr/bin/trash`，在未授予「完全磁盘访问权限」时回退到 Finder 自动化，并保留 Ordoa 的恢复信息；Windows 使用系统回收站，在 `Shell.Application` 不可用时直接解析 `$I`/`$R` 记录。设置 → 系统与集成 → 权限与回收站会显示当前权限、回收站策略和受控文件夹访问状态。
 - 压缩：ZIP、tar、tar.gz、tar.zst、tar.xz、7z；7z 支持压缩级别、分卷大小和可选密码/头部加密；zstd/xz 使用可选的系统命令行工具。解压时校验路径，拒绝 zip-slip 与压缩包内链接。
 - 旧 ZIP 文件名编码会自动尝试 UTF-8、GBK、Shift-JIS、CP437，并可在设置中手动覆盖。
 - 支持从 `~/.ssh/config` 导入具体 Host 别名、HostName、User、Port、IdentityFile 和 ProxyJump；支持 Include glob 和简单 Match 块。复杂的 exec/localnetwork 条件会被有意忽略。
@@ -486,7 +486,7 @@ tests/Ordoa.Core.Tests
 
 ## 已知限制
 
-- 回收站：Linux 完整支持浏览、恢复与清空；macOS 使用 Finder 回收站并保留 Ordoa 的恢复信息；Windows 使用系统回收站，浏览和恢复依赖 Shell，可能在受限会话中不可用。
+- 回收站：Linux 完整支持浏览、恢复与清空。macOS 的 `~/.Trash` 受 TCC 保护：Ordoa 通过系统 `trash` 工具移入回收站，未授予「完全磁盘访问权限」时通过 Finder 自动化列出和恢复项目。设置 → 系统与集成 → 隐私与权限会显示当前的完全磁盘访问权限和 Finder 自动化状态，并提供对应系统设置入口。Windows 的浏览和恢复通常使用 Shell；当 `Shell.Application` 不可用时，会直接解析 `$Recycle.Bin/$I` 记录作为回退。
 - SMB 使用 445 端口，暂不支持 SMB over QUIC、强制加密共享或 DFS 重定向。
 - SFTP 的 known_hosts 只用于读取校验，不会自动写回 `~/.ssh/known_hosts`；未记录的主机会把指纹保存在 Ordoa 的连接配置中。SSH `Include`、`Match`、通配符主机和 ProxyJump 执行尚未完整支持。
 - WebDAV 目前只支持 Basic 认证；未实现 Digest、OAuth、分块上传。

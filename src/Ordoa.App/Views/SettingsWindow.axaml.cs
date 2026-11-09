@@ -93,6 +93,54 @@ public partial class SettingsWindow : Window
             await vm.ApplyPlatformIntegrationAsync();
     }
 
+    private async void OnOpenFullDiskAccessClick(object? sender, RoutedEventArgs e)
+    {
+        if (App.Services is { } services)
+        {
+            await services.Shell.OpenAsync(
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
+        }
+    }
+
+    private async void OnRequestFinderAutomationClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsDialogViewModel vm && App.Services is { } services)
+            await vm.RequestFinderAutomationAsync(services.Trash);
+    }
+
+    private async void OnOpenAutomationSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (App.Services is { } services)
+        {
+            await services.Shell.OpenAsync(
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation");
+        }
+    }
+
+    private void OnRefreshMacPermissionsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsDialogViewModel vm)
+            vm.RefreshMacPermissions();
+    }
+
+    private async void OnOpenRecycleBinClick(object? sender, RoutedEventArgs e)
+    {
+        if (App.Services is { } services)
+            await services.Shell.OpenWindowsRecycleBinAsync();
+    }
+
+    private async void OnOpenWindowsSecurityClick(object? sender, RoutedEventArgs e)
+    {
+        if (App.Services is { } services)
+            await services.Shell.OpenAsync("windowsdefender://ransomwareprotection/");
+    }
+
+    private void OnRefreshWindowsPermissionsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsDialogViewModel vm)
+            vm.RefreshWindowsPermissions();
+    }
+
     private void OnSearchIndexModeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsDialogViewModel vm && sender is Button { Tag: string mode })
