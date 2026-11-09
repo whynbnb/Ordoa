@@ -59,15 +59,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public FilePreviewViewModel PreviewPanel { get; }
 
     public ObservableCollection<TabViewModel> Tabs { get; } = [];
+
+    /// <summary>Unpinned sections inside the scrolling sidebar area.</summary>
     public ObservableCollection<SidebarSectionViewModel> SidebarSections { get; } = [];
 
-    private SidebarSectionViewModel? _systemSection;
-    /// <summary>Pinned above the sidebar footer so it never scrolls away.</summary>
-    public SidebarSectionViewModel? SystemSection
-    {
-        get => _systemSection;
-        private set => SetProperty(ref _systemSection, value);
-    }
+    /// <summary>Pinned sections rendered above the scrolling area.</summary>
+    public ObservableCollection<SidebarSectionViewModel> TopPinnedSections { get; } = [];
+
+    /// <summary>Pinned sections rendered below the scrolling area.</summary>
+    public ObservableCollection<SidebarSectionViewModel> BottomPinnedSections { get; } = [];
+
+    public IEnumerable<SidebarSectionViewModel> AllSidebarSections
+        => TopPinnedSections.Concat(SidebarSections).Concat(BottomPinnedSections);
 
     public IReadOnlyList<Ordoa.Core.Models.CustomCommand> ToolbarCommands
         => _services.CustomCommands.GetToolbarCommands();
@@ -1799,11 +1802,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         SidebarSections.Clear();
+        TopPinnedSections.Clear();
+        BottomPinnedSections.Clear();
 
+        var sectionsByKey = new Dictionary<string, SidebarSectionViewModel>(StringComparer.Ordinal);
         var accentIcon = ThemeService.Brush("AccentBrush", "#17937F");
         var neutralIcon = ThemeService.Brush("TextTertiaryBrush", "#8B958F");
 
-        var places = new SidebarSectionViewModel { Title = L10n.T("位置") };
+        var places = new SidebarSectionViewModel
+        {
+            Key = SidebarSectionCatalog.Places,
+            Title = L10n.T("位置"),
+        };
         var hiddenPlaces = _services.Settings.Current.HiddenPlaces;
         foreach (var place in KnownFolders.GetPlaces()
                      .Where(place => !hiddenPlaces.Contains(place.Key, StringComparer.OrdinalIgnoreCase)))
@@ -1845,10 +1855,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         if (places.Items.Count > 0)
-            SidebarSections.Add(places);
+            sectionsByKey[places.Key] = places;
 
         var bookmarks = new SidebarSectionViewModel
         {
+            Key = SidebarSectionCatalog.Bookmarks,
             Title = L10n.T("书签"),
             HeaderAction = AddCurrentBookmarkAsync,
             HeaderIcon = FileIconCatalog.Resource("IconPlus"),
@@ -1869,7 +1880,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ActivateAsync = ActivateSidebarEntryAsync,
             });
         }
-        SidebarSections.Add(bookmarks);
+        sectionsByKey[bookmarks.Key] = bookmarks;
 
         var hiddenVolumes = new HashSet<string>(
             _services.Settings.Current.HiddenVolumes ?? [], StringComparer.OrdinalIgnoreCase);
@@ -1878,7 +1889,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             .ToList();
         if (_services.Settings.Current.ShowVolumes && visibleVolumes.Count > 0)
         {
-            var volumes = new SidebarSectionViewModel { Title = L10n.T("磁盘") };
+            var volumes = new SidebarSectionViewModel
+            {
+                Key = SidebarSectionCatalog.Volumes,
+                Title = L10n.T("磁盘"),
+            };
             foreach (var volume in visibleVolumes)
             {
                 volumes.Items.Add(new SidebarEntryViewModel
@@ -1902,11 +1917,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     ActivateAsync = ActivateSidebarEntryAsync,
                 });
             }
-            SidebarSections.Add(volumes);
+            sectionsByKey[volumes.Key] = volumes;
         }
 
         var network = new SidebarSectionViewModel
         {
+            Key = SidebarSectionCatalog.Network,
             Title = L10n.T("网络"),
             HeaderAction = () => ShowConnectionDialogAsync(null),
             HeaderIcon = FileIconCatalog.Resource("IconPlus"),
@@ -1936,12 +1952,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 ActivateAsync = ActivateSidebarEntryAsync,
             });
         }
-        SidebarSections.Add(network);
+        sectionsByKey[network.Key] = network;
 
         var recent = _services.Recent.GetAll().Take(5).ToList();
         if (recent.Count > 0)
         {
-            var recents = new SidebarSectionViewModel { Title = L10n.T("最近") };
+            var recents = new SidebarSectionViewModel
+            {
+                Key = SidebarSectionCatalog.Recent,
+                Title = L10n.T("最近"),
+            };
             foreach (var item in recent)
             {
                 recents.Items.Add(new SidebarEntryViewModel
@@ -1956,10 +1976,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     ActivateAsync = ActivateSidebarEntryAsync,
                 });
             }
-            SidebarSections.Add(recents);
+            sectionsByKey[recents.Key] = recents;
         }
 
-        var system = new SidebarSectionViewModel { Title = L10n.T("系统") };
+        var system = new SidebarSectionViewModel
+        {
+            Key = SidebarSectionCatalog.System,
+            Title = L10n.T("系统"),
+        };
         system.Items.Add(new SidebarEntryViewModel
         {
             Label = L10n.T("回收站"),
@@ -1971,7 +1995,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             Path = "/",
             ActivateAsync = ActivateSidebarEntryAsync,
         });
-        SystemSection = system;
+        sectionsByKey[system.Key] = system;
+
+        var settings = _services.Settings.Current;
+        var hiddenSections = (settings.HiddenSidebarSections ?? [])
+            .ToHashSet(StringComparer.Ordinal);
+        var topPinned = (settings.TopPinnedSidebarSections ?? [])
+            .ToHashSet(StringComparer.Ordinal);
+        var bottomPinned = (settings.BottomPinnedSidebarSections ?? [])
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var key in SidebarSectionCatalog.NormalizeOrder(settings.SidebarSectionOrder))
+        {
+            if (hiddenSections.Contains(key) || !sectionsByKey.TryGetValue(key, out var section))
+                continue;
+
+            if (topPinned.Contains(key))
+                TopPinnedSections.Add(section);
+            else if (bottomPinned.Contains(key))
+                BottomPinnedSections.Add(section);
+            else
+                SidebarSections.Add(section);
+        }
 
         UpdateSidebarActive();
     }
@@ -1988,9 +2032,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void UpdateSidebarActive()
     {
         var pane = ActivePane;
-        var entries = SidebarSections.SelectMany(s => s.Items).ToList();
-        if (SystemSection is not null)
-            entries.AddRange(SystemSection.Items);
+        var entries = AllSidebarSections.SelectMany(section => section.Items).ToList();
 
         // Highlight only the deepest matching place/volume. Every path under the
         // home folder also matches Home, which made Home look permanently active.
@@ -2159,10 +2201,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void RefreshRecentSection()
     {
         var recent = _services.Recent.GetAll().Take(5).ToList();
-        var section = SidebarSections.FirstOrDefault(s => s.Title == L10n.T("最近"));
+        var section = AllSidebarSections.FirstOrDefault(s => s.Key == SidebarSectionCatalog.Recent);
         if (section is null)
         {
-            if (recent.Count > 0)
+            var hidden = (_services.Settings.Current.HiddenSidebarSections ?? [])
+                .Contains(SidebarSectionCatalog.Recent, StringComparer.Ordinal);
+            if (recent.Count > 0 && !hidden)
                 BuildSidebar();
             return;
         }

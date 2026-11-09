@@ -615,6 +615,18 @@ public sealed partial class PlaceVisibilityViewModel : ObservableObject
     private bool _isVisible;
 }
 
+public sealed partial class SidebarSectionSettingViewModel : ObservableObject
+{
+    public required string Key { get; init; }
+    public required string Label { get; init; }
+
+    [ObservableProperty]
+    private bool _isVisible;
+
+    [ObservableProperty]
+    private int _pinPlacementIndex;
+}
+
 public sealed partial class VolumeVisibilityViewModel : ObservableObject
 {
     public required string Key { get; init; }
@@ -926,9 +938,30 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
                 IsVisible = !hidden.Contains(place.Key),
             });
         }
+
+        var hiddenSections = new HashSet<string>(
+            settings.HiddenSidebarSections ?? [], StringComparer.Ordinal);
+        var topPinned = new HashSet<string>(
+            settings.TopPinnedSidebarSections ?? [], StringComparer.Ordinal);
+        var bottomPinned = new HashSet<string>(
+            settings.BottomPinnedSidebarSections ?? [], StringComparer.Ordinal);
+        foreach (var key in SidebarSectionCatalog.NormalizeOrder(settings.SidebarSectionOrder))
+        {
+            SidebarSections.Add(new SidebarSectionSettingViewModel
+            {
+                Key = key,
+                Label = SidebarSectionCatalog.Label(key),
+                IsVisible = !hiddenSections.Contains(key),
+                PinPlacementIndex = topPinned.Contains(key) ? 1
+                    : bottomPinned.Contains(key) ? 2
+                    : 0,
+            });
+        }
     }
 
     public System.Collections.ObjectModel.ObservableCollection<PlaceVisibilityViewModel> Places { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<SidebarSectionSettingViewModel> SidebarSections { get; } = [];
 
     public System.Collections.ObjectModel.ObservableCollection<VolumeVisibilityViewModel> Volumes { get; } = [];
 
@@ -1709,6 +1742,19 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
             .GroupBy(item => item.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Last().Gesture, StringComparer.Ordinal);
         settings.CustomSidebarPaths = CustomPaths.Select(item => item.Path).ToList();
+        settings.SidebarSectionOrder = SidebarSections.Select(section => section.Key).ToList();
+        settings.HiddenSidebarSections = SidebarSections
+            .Where(section => !section.IsVisible)
+            .Select(section => section.Key)
+            .ToList();
+        settings.TopPinnedSidebarSections = SidebarSections
+            .Where(section => section.PinPlacementIndex == 1)
+            .Select(section => section.Key)
+            .ToList();
+        settings.BottomPinnedSidebarSections = SidebarSections
+            .Where(section => section.PinPlacementIndex == 2)
+            .Select(section => section.Key)
+            .ToList();
         settings.HiddenPlaces = Places.Where(place => !place.IsVisible).Select(place => place.Key).ToList();
         settings.HiddenVolumes = Volumes.Where(volume => !volume.IsVisible).Select(volume => volume.Key).ToList();
         if (_fileSystems is not null)
@@ -1815,6 +1861,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
             connection.IsVisible = true;
         ResetPlaces();
         ResetVolumes();
+        ResetSidebarLayout();
         ResetShortcuts();
     }
 
@@ -1834,6 +1881,34 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     {
         foreach (var volume in Volumes)
             volume.IsVisible = true;
+    }
+
+    public void ResetSidebarLayout()
+    {
+        SidebarSections.Clear();
+        foreach (var key in SidebarSectionCatalog.DefaultOrder)
+        {
+            SidebarSections.Add(new SidebarSectionSettingViewModel
+            {
+                Key = key,
+                Label = SidebarSectionCatalog.Label(key),
+                IsVisible = true,
+                PinPlacementIndex = SidebarSectionCatalog.BottomPinnedByDefault.Contains(key) ? 2 : 0,
+            });
+        }
+    }
+
+    public void MoveSidebarSection(string? key, int delta)
+    {
+        if (string.IsNullOrEmpty(key))
+            return;
+        var index = SidebarSections.ToList().FindIndex(section => section.Key == key);
+        if (index < 0)
+            return;
+        var target = index + delta;
+        if (target < 0 || target >= SidebarSections.Count)
+            return;
+        SidebarSections.Move(index, target);
     }
 
     public void SetLanguage(string value)

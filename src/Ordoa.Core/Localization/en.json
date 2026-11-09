@@ -1603,5 +1603,18 @@
  "无法检测。": "Unable to detect.",
  "开启后，写入桌面、文档等受保护目录可能被拦截；可在 Windows 安全中心中允许 Ordoa。": "When enabled, writes to protected folders such as Desktop and Documents may be blocked; allow Ordoa in Windows Security.",
  "打开 Windows 安全中心": "Open Windows Security",
- "无操作": "No operation"
+ "无操作": "No operation",
+ "分组与固定": "Groups & pinning",
+ "可控制每个分组的显示、固定与顺序；固定的分组会固定在滚动区域之外，不会随内容滚动。": "Control visibility, pinning and order for each group. Pinned groups stay outside the scrolling area.",
+ "固定位置": "Pinned position",
+ "固定在顶部": "Pin to top",
+ "固定在底部": "Pin to bottom",
+ "固定": "Pin",
+ "上移": "Move up",
+ "下移": "Move down",
+ "恢复默认布局": "Reset layout",
+ "不固定": "Not pinned",
+ "固定顶部": "Pin to top",
+ "固定底部": "Pin to bottom",
+ "可分别设置每个分组是否显示、是否固定到顶部或底部，并调整顺序；固定的分组不会随内容滚动。": "Choose whether each group is visible, pinned to the top or bottom, and reorder it. Pinned groups do not scroll with the rest."
 }

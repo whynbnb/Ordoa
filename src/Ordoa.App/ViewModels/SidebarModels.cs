@@ -96,6 +96,7 @@ public sealed partial class SidebarEntryViewModel : ObservableObject
 
 public sealed class SidebarSectionViewModel
 {
+    public string Key { get; init; } = string.Empty;
     public required string Title { get; init; }
     public ObservableCollection<SidebarEntryViewModel> Items { get; } = [];
 

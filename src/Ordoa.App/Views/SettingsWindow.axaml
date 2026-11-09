@@ -664,6 +664,45 @@
               </Grid>
             </StackPanel>
 
+            <Border Classes="divider" />
+
+            <TextBlock Text="{loc:Tr 分组与固定}" Classes="section" />
+            <TextBlock Classes="fieldhint" TextWrapping="Wrap"
+                       Text="{loc:Tr 可分别设置每个分组是否显示、是否固定到顶部或底部，并调整顺序；固定的分组不会随内容滚动。}" />
+            <ItemsControl ItemsSource="{Binding SidebarSections}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SidebarSectionSettingViewModel">
+                  <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="7" Padding="10,6"
+                          Margin="0,2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+                      <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                      <CheckBox Grid.Column="1" Content="{loc:Tr 显示}"
+                                IsChecked="{Binding IsVisible, Mode=TwoWay}" />
+                      <ComboBox Grid.Column="2" Width="108" SelectedIndex="{Binding PinPlacementIndex, Mode=TwoWay}">
+                        <ComboBoxItem Content="{loc:Tr 不固定}" />
+                        <ComboBoxItem Content="{loc:Tr 固定顶部}" />
+                        <ComboBoxItem Content="{loc:Tr 固定底部}" />
+                      </ComboBox>
+                      <Button Grid.Column="3" Classes="tool" Width="24" Height="24"
+                              Tag="{Binding Key}" Click="OnMoveSidebarSectionUpClick"
+                              ToolTip.Tip="{loc:Tr 上移}">
+                        <Path Data="{StaticResource IconUp}" Width="10" Height="10" Stretch="Uniform"
+                              Fill="{DynamicResource TextSecondaryBrush}" />
+                      </Button>
+                      <Button Grid.Column="4" Classes="tool" Width="24" Height="24"
+                              Tag="{Binding Key}" Click="OnMoveSidebarSectionDownClick"
+                              ToolTip.Tip="{loc:Tr 下移}">
+                        <Path Data="{StaticResource IconDown}" Width="10" Height="10" Stretch="Uniform"
+                              Fill="{DynamicResource TextSecondaryBrush}" />
+                      </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="ghost" Content="{loc:Tr 恢复默认布局}" HorizontalAlignment="Left"
+                    Click="OnResetSidebarLayoutClick" />
+
             <StackPanel Spacing="2" IsVisible="{Binding HasVolumes}">
               <TextBlock Text="{loc:Tr 显示的磁盘}" Classes="section" />
               <ItemsControl ItemsSource="{Binding Volumes}">

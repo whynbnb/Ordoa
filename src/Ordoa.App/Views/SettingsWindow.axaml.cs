@@ -141,6 +141,24 @@ public partial class SettingsWindow : Window
             vm.RefreshWindowsPermissions();
     }
 
+    private void OnMoveSidebarSectionUpClick(object? sender, RoutedEventArgs e)
+        => MoveSidebarSection(sender, -1);
+
+    private void OnMoveSidebarSectionDownClick(object? sender, RoutedEventArgs e)
+        => MoveSidebarSection(sender, 1);
+
+    private void MoveSidebarSection(object? sender, int delta)
+    {
+        if (DataContext is SettingsDialogViewModel vm && sender is Button { Tag: string key })
+            vm.MoveSidebarSection(key, delta);
+    }
+
+    private void OnResetSidebarLayoutClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsDialogViewModel vm)
+            vm.ResetSidebarLayout();
+    }
+
     private void OnSearchIndexModeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsDialogViewModel vm && sender is Button { Tag: string mode })

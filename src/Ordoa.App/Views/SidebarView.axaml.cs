@@ -519,11 +519,7 @@ public partial class SidebarView : UserControl
 
     private static void ClearDropTargets(MainViewModel vm, SidebarEntryViewModel? except = null)
     {
-        var sections = vm.SidebarSections.AsEnumerable();
-        if (vm.SystemSection is not null)
-            sections = sections.Append(vm.SystemSection);
-
-        foreach (var item in sections.SelectMany(section => section.Items))
+        foreach (var item in vm.AllSidebarSections.SelectMany(section => section.Items))
         {
             if (!ReferenceEquals(item, except) && item.IsDropTarget)
                 item.SetDropTarget(false);

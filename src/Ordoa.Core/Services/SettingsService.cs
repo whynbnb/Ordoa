@@ -158,6 +158,15 @@ public sealed class AppSettings
     public bool ShowSidebar { get; set; } = true;
     public bool ShowVolumes { get; set; } = true;
     public bool ShowHiddenVolumes { get; set; }
+    /// <summary>Order of the sidebar section groups.</summary>
+    public List<string> SidebarSectionOrder { get; set; } =
+        ["places", "bookmarks", "volumes", "network", "recent", "system"];
+    /// <summary>Section ids hidden entirely from the sidebar.</summary>
+    public List<string> HiddenSidebarSections { get; set; } = [];
+    /// <summary>Section ids pinned above the scrolling area.</summary>
+    public List<string> TopPinnedSidebarSections { get; set; } = [];
+    /// <summary>Section ids pinned below the scrolling area.</summary>
+    public List<string> BottomPinnedSidebarSections { get; set; } = ["system"];
     /// <summary>User-added sidebar locations (absolute paths).</summary>
     public List<string> CustomSidebarPaths { get; set; } = [];
     /// <summary>Known-folder keys hidden from the sidebar's Places section.</summary>
@@ -331,6 +340,10 @@ public sealed class AppSettings
         clone.HiddenPlaces = [.. HiddenPlaces];
         clone.HiddenVolumes = [.. HiddenVolumes];
         clone.HiddenConnections = [.. HiddenConnections];
+        clone.SidebarSectionOrder = [.. SidebarSectionOrder];
+        clone.HiddenSidebarSections = [.. HiddenSidebarSections];
+        clone.TopPinnedSidebarSections = [.. TopPinnedSidebarSections];
+        clone.BottomPinnedSidebarSections = [.. BottomPinnedSidebarSections];
         clone.OpenWithDefaults = new Dictionary<string, string>(OpenWithDefaults, StringComparer.Ordinal);
         clone.ShortcutOverrides = new Dictionary<string, string>(ShortcutOverrides, StringComparer.Ordinal);
         clone.ColumnOrder = [.. ColumnOrder];
@@ -420,6 +433,21 @@ public sealed class SettingsService
             Current.UndoBehavior = UndoBehavior.System;
         if (!Enum.IsDefined(Current.PreviewPanelPlacement))
             Current.PreviewPanelPlacement = PreviewPanelPlacement.Right;
+        Current.SidebarSectionOrder = SidebarSectionCatalog.NormalizeOrder(Current.SidebarSectionOrder);
+        Current.HiddenSidebarSections = (Current.HiddenSidebarSections ?? [])
+            .Where(key => SidebarSectionCatalog.Keys.Contains(key, StringComparer.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        Current.TopPinnedSidebarSections = (Current.TopPinnedSidebarSections ?? [])
+            .Where(key => SidebarSectionCatalog.Keys.Contains(key, StringComparer.Ordinal))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        var topPinned = Current.TopPinnedSidebarSections.ToHashSet(StringComparer.Ordinal);
+        Current.BottomPinnedSidebarSections = (Current.BottomPinnedSidebarSections ?? [])
+            .Where(key => SidebarSectionCatalog.Keys.Contains(key, StringComparer.Ordinal) &&
+                          !topPinned.Contains(key))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
         if (!Enum.IsDefined(Current.TerminalMode))
             Current.TerminalMode = TerminalDetectionMode.Auto;
         if (!Enum.IsDefined(Current.GridThumbnailSize))
