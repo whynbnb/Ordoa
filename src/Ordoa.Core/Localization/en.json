@@ -1560,7 +1560,7 @@
  "打开选项": "Open options",
  "弹出高度": "Popup height",
  "右键菜单最大高度占屏幕高度的比例；内容较少时仍按内容高度显示。": "Maximum context menu height as a percentage of the screen; shorter menus still size to their content.",
- "在右键菜单顶部显示剪切、复制、粘贴、重命名、删除和属性图标；Windows 默认开启，其他平台默认关闭。": "Show cut, copy, paste, rename, delete and properties icons at the top of the menu; enabled by default on Windows and off elsewhere.",
+ "在右键菜单顶部显示剪切、复制、粘贴、重命名、删除和属性图标；这些操作不会在下方重复显示；Windows 默认开启，其他平台默认关闭。": "Show cut, copy, paste, rename, delete and properties icons at the top of the menu; actions already in this row are not repeated below; enabled by default on Windows and off elsewhere.",
  "无法访问「回收站」。请授予「完全磁盘访问权限」，或允许 Ordoa 控制 Finder 后重试。": "Cannot access the Trash. Grant Full Disk Access, or allow Ordoa to control Finder, then try again.",
  "打开系统设置": "Open System Settings",
  "无法恢复": "Cannot restore",

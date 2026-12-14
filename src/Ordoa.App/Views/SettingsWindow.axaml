@@ -1310,7 +1310,7 @@
             <CheckBox Content="{loc:Tr Windows 11 风格快捷操作行}"
                       IsChecked="{Binding UseWindows11ContextMenu, Mode=TwoWay}" />
             <TextBlock Classes="fieldhint"
-                       Text="{loc:Tr 在右键菜单顶部显示剪切、复制、粘贴、重命名、删除和属性图标；Windows 默认开启，其他平台默认关闭。}"
+                       Text="{loc:Tr 在右键菜单顶部显示剪切、复制、粘贴、重命名、删除和属性图标；这些操作不会在下方重复显示；Windows 默认开启，其他平台默认关闭。}"
                        TextWrapping="Wrap" />
 
             <TextBlock Text="{loc:Tr 弹出高度}" Classes="section" />

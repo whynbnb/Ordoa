@@ -1409,9 +1409,10 @@ public partial class PaneView : UserControl
             menu.PlacementRect = new Rect(anchorPoint, new Size(1, 1));
         ConstrainMenu(menu, host, settings.ContextMenuHeightPercent);
 
-        if (settings.UseWindows11ContextMenu)
+        var showQuickActions = settings.UseWindows11ContextMenu;
+        if (showQuickActions)
         {
-            AddQuickActionRow(menu, pane);
+            AddQuickActionRow(menu, pane, settings);
             menu.Items.Add(new Separator());
         }
 
@@ -1444,10 +1445,15 @@ public partial class PaneView : UserControl
             menu.Items.Add(openOptions);
         menu.Items.Add(new Separator());
 
-        // Clipboard.
-        menu.Items.Add(MenuItem(L10n.T("剪切"), () => pane.CopySelectionAsync(true), pane.CanCopy));
-        menu.Items.Add(MenuItem(L10n.T("复制"), () => pane.CopySelectionAsync(false), pane.CanCopy));
-        menu.Items.Add(MenuItem(L10n.T("粘贴"), pane.PasteAsync, pane.CanPasteNow));
+        // Clipboard. When the Windows 11 quick action row is shown, cut/copy/paste
+        // already live there and must not be repeated in the list below.
+        var clipboardStart = menu.Items.Count;
+        if (!showQuickActions)
+        {
+            menu.Items.Add(MenuItem(L10n.T("剪切"), () => pane.CopySelectionAsync(true), pane.CanCopy));
+            menu.Items.Add(MenuItem(L10n.T("复制"), () => pane.CopySelectionAsync(false), pane.CanCopy));
+            menu.Items.Add(MenuItem(L10n.T("粘贴"), pane.PasteAsync, pane.CanPasteNow));
+        }
         if (settings.ContextMenuShowCopyTo)
         {
             menu.Items.Add(MenuItem(L10n.T("复制到…"), () => pane.CopySelectionToAsync(false),
@@ -1460,10 +1466,12 @@ public partial class PaneView : UserControl
             menu.Items.Add(MenuItem(L10n.T("粘贴为符号链接"), pane.PasteAsLinkAsync,
                 pane.IsLocal && !pane.IsTrash && !pane.IsArchive));
         }
-        menu.Items.Add(new Separator());
+        if (menu.Items.Count > clipboardStart)
+            menu.Items.Add(new Separator());
 
         // Edit.
-        menu.Items.Add(MenuItem(L10n.T("重命名"), pane.RenameAsync, pane.CanRename));
+        if (!showQuickActions)
+            menu.Items.Add(MenuItem(L10n.T("重命名"), pane.RenameAsync, pane.CanRename));
         menu.Items.Add(MenuItem(L10n.T("创建副本"), () =>
         {
             pane.DuplicateSelection();
@@ -1479,16 +1487,29 @@ public partial class PaneView : UserControl
         if (pane.IsTrash)
         {
             menu.Items.Add(MenuItem(L10n.T("恢复"), pane.RestoreSelectionAsync, pane.CanRestore));
-            menu.Items.Add(MenuItem(L10n.T("永久删除"), () => pane.DeleteSelectionAsync(true),
-                pane.CanDelete));
+            if (!showQuickActions)
+            {
+                menu.Items.Add(MenuItem(L10n.T("永久删除"), () => pane.DeleteSelectionAsync(true),
+                    pane.CanDelete));
+            }
             menu.Items.Add(new Separator());
             menu.Items.Add(MenuItem(L10n.T("清空回收站"), pane.EmptyTrashAsync, pane.CanEmptyTrash));
         }
         else if (!pane.IsArchive)
         {
-            var label = pane.FileSystem.IsLocal ? L10n.T("移到回收站") : L10n.T("永久删除");
-            menu.Items.Add(MenuItem(label, () => pane.DeleteSelectionAsync(!pane.FileSystem.IsLocal),
-                pane.CanDelete));
+            if (!showQuickActions)
+            {
+                var label = pane.FileSystem.IsLocal ? L10n.T("移到回收站") : L10n.T("永久删除");
+                menu.Items.Add(MenuItem(label, () => pane.DeleteSelectionAsync(!pane.FileSystem.IsLocal),
+                    pane.CanDelete));
+            }
+            // The quick action row's delete icon only moves local items to the
+            // trash, so keep an explicit permanent-delete command in the menu.
+            if (pane.FileSystem.IsLocal)
+            {
+                menu.Items.Add(MenuItem(L10n.T("永久删除"), () => pane.DeleteSelectionAsync(true),
+                    pane.CanDelete));
+            }
         }
 
         if (settings.ContextMenuShowAdmin && pane.CanElevate)
@@ -1539,7 +1560,8 @@ public partial class PaneView : UserControl
         {
             menu.Items.Add(MenuItem(L10n.T("批量权限…"), pane.BatchPermissionsAsync,
                 pane.CanBatchPermissions));
-            menu.Items.Add(MenuItem(L10n.T("属性"), pane.PropertiesAsync, true));
+            if (!showQuickActions)
+                menu.Items.Add(MenuItem(L10n.T("属性"), pane.PropertiesAsync, true));
         }
         menu.Items.Add(new Separator());
 
@@ -1558,24 +1580,27 @@ public partial class PaneView : UserControl
         return menu;
     }
 
-    private void AddQuickActionRow(ContextMenu menu, PaneViewModel pane)
+    private void AddQuickActionRow(ContextMenu menu, PaneViewModel pane, AppSettings settings)
     {
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*"),
-            MinWidth = 210,
-        };
-        var actions = new (string Icon, string Label, Func<Task> Action, bool Enabled)[]
+        var actions = new List<(string Icon, string Label, Func<Task> Action, bool Enabled)>
         {
             ("IconCut", L10n.T("剪切"), () => pane.CopySelectionAsync(true), pane.CanCopy),
             ("IconCopy", L10n.T("复制"), () => pane.CopySelectionAsync(false), pane.CanCopy),
             ("IconPaste", L10n.T("粘贴"), pane.PasteAsync, pane.CanPasteNow),
             ("IconRename", L10n.T("重命名"), pane.RenameAsync, pane.CanRename),
             ("IconDelete", QuickDeleteLabel(pane), QuickDeleteAction(pane), pane.CanDelete),
-            ("IconSettings", L10n.T("属性"), pane.PropertiesAsync, true),
+        };
+        if (settings.ContextMenuShowProperties)
+            actions.Add(("IconSettings", L10n.T("属性"), pane.PropertiesAsync, true));
+
+        var grid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions(
+                string.Join(',', Enumerable.Repeat("*", Math.Max(actions.Count, 1)))),
+            MinWidth = 35 * actions.Count,
         };
 
-        for (var index = 0; index < actions.Length; index++)
+        for (var index = 0; index < actions.Count; index++)
         {
             var action = actions[index].Action;
             var enabled = actions[index].Enabled;
