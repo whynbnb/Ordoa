@@ -124,7 +124,7 @@ public sealed class PreviewService
         }
 
         var extension = entry.Extension;
-        var localPath = LocalPathOf(entry);
+        var localPath = LocalPathOf(fileSystem, entry);
 
         if (localPath is null && !fileSystem.IsLocal)
         {
@@ -698,11 +698,14 @@ public sealed class PreviewService
         }
     }
 
-    private static string? LocalPathOf(FileEntry entry)
+    private static string? LocalPathOf(IFileSystem fileSystem, FileEntry entry)
     {
+        if (!fileSystem.IsLocal)
+            return null;
         try
         {
-            return Path.IsPathRooted(entry.Path) && File.Exists(entry.Path) ? entry.Path : null;
+            var path = fileSystem.NormalizePath(entry.Path);
+            return Path.IsPathRooted(path) && File.Exists(path) ? path : null;
         }
         catch
         {
