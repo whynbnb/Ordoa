@@ -1075,9 +1075,12 @@ public sealed class FileOperationService : IDisposable
         CancellationToken cancellationToken)
     {
         var destination = destinationFileSystem.Combine(destinationDirectory, name);
+        var pathComparison = destinationFileSystem.IsCaseSensitive
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
         var sameTarget = source.FileSystem.Id == destinationFileSystem.Id &&
                          string.Equals(source.FileSystem.NormalizePath(source.Path),
-                             destinationFileSystem.NormalizePath(destination), StringComparison.Ordinal);
+                             destinationFileSystem.NormalizePath(destination), pathComparison);
         if (sameTarget)
             destination = await FindUniqueDestinationAsync(destinationFileSystem, destinationDirectory, name, cancellationToken)
                 .ConfigureAwait(false);
