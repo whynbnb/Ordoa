@@ -332,6 +332,44 @@ public sealed class ArchiveFileSystemTests : IDisposable
     }
 
     [Fact]
+    public async Task EncryptedZipUsesPasswordFlowOrRequiresSevenZip()
+    {
+        const string base64 =
+            "UEsDBAoACQAAAG20jl2r4n8RFgAAAAoAAAAKABwAc2VjcmV0LnR4dFVUCQADrv4fa67+H2t1eAsAAQT1AQAABBQAAACefPm2b5q3JFLV074WslZmfRcIw49pUEsHCKvifxEWAAAACgAAAFBLAQIeAwoACQAAAG20jl2r4n8RFgAAAAoAAAAKABgAAAAAAAEAAACkgQAAAABzZWNyZXQudHh0VVQFAAOu/h9rdXgLAAEE9QEAAAQUAAAAUEsFBgAAAAABAAEAUAAAAGoAAAAAAA==";
+        var archivePath = Path.Combine(_root, "encrypted.zip");
+        await File.WriteAllBytesAsync(archivePath, Convert.FromBase64String(base64));
+
+        Assert.True(ZipEncodingHelper.IsEncrypted(archivePath));
+
+        if (!SevenZipTool.IsAvailable)
+        {
+            await Assert.ThrowsAsync<NotSupportedException>(() => ArchiveFileSystem.OpenAsync(archivePath));
+            await Assert.ThrowsAsync<NotSupportedException>(() =>
+                ArchiveService.ExtractSelectionAsync(archivePath, Path.Combine(_root, "encrypted-out"), []));
+            return;
+        }
+
+        await Assert.ThrowsAsync<ArchivePasswordRequiredException>(() => ArchiveFileSystem.OpenAsync(archivePath));
+        var archive = await ArchiveFileSystem.OpenAsync(archivePath, default, "pass123");
+        try
+        {
+            await using var stream = await archive.OpenReadAsync("/secret.txt");
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            Assert.Equal("top secret", await reader.ReadToEndAsync());
+        }
+        finally
+        {
+            await archive.DisposeAsync();
+        }
+
+        var destination = Path.Combine(_root, "encrypted-out");
+        await Assert.ThrowsAsync<ArchivePasswordRequiredException>(() =>
+            ArchiveService.ExtractAsync(archivePath, destination, createSubfolder: false));
+        await ArchiveService.ExtractAsync(archivePath, destination, createSubfolder: false, password: "pass123");
+        Assert.Equal("top secret", await File.ReadAllTextAsync(Path.Combine(destination, "secret.txt")));
+    }
+
+    [Fact]
     public async Task DuplicateZipEntryUsesLastIndexedEntry()
     {
         var archivePath = Path.Combine(_root, "duplicates.zip");

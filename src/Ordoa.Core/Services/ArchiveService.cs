@@ -1,6 +1,7 @@
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text;
+using Ordoa.Core.FileSystems;
 using Ordoa.Core.Util;
 using Ordoa.Core.Localization;
 
@@ -120,7 +121,8 @@ public static class ArchiveService
     }
 
     public static Task<string> ExtractAsync(string archivePath, string destinationParent, bool createSubfolder = true,
-        IProgress<ArchiveProgress>? progress = null, CancellationToken cancellationToken = default)
+        IProgress<ArchiveProgress>? progress = null, CancellationToken cancellationToken = default,
+        string? password = null)
     {
         return Task.Run(() =>
         {
@@ -135,11 +137,11 @@ public static class ArchiveService
             Directory.CreateDirectory(destination);
 
             if (kind == ArchiveKind.Zip)
-                ExtractZip(archivePath, destination, null, progress, cancellationToken);
+                ExtractZip(archivePath, destination, null, progress, cancellationToken, password);
             else if (kind is ArchiveKind.SevenZip or ArchiveKind.Rar)
             {
                 Directory.CreateDirectory(destination);
-                SevenZipTool.Extract(archivePath, destination, null, cancellationToken);
+                SevenZipTool.Extract(archivePath, destination, null, cancellationToken, password);
             }
             else if (kind is ArchiveKind.TarZstd or ArchiveKind.TarXz)
                 ExtractCompressedTar(archivePath, destination, kind, null, progress, cancellationToken);
@@ -174,7 +176,7 @@ public static class ArchiveService
             var selection = selected.Count == 0 ? null : selected;
 
             if (kind == ArchiveKind.Zip)
-                ExtractZip(archivePath, destination, selection, progress, cancellationToken);
+                ExtractZip(archivePath, destination, selection, progress, cancellationToken, password);
             else if (kind is ArchiveKind.SevenZip or ArchiveKind.Rar)
                 SevenZipTool.Extract(archivePath, destination, selected.Count == 0 ? null : selected,
                     cancellationToken, password);
@@ -370,8 +372,18 @@ public static class ArchiveService
 
     private static void ExtractZip(string archivePath, string destination,
         IReadOnlyList<string>? selection, IProgress<ArchiveProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? password = null)
     {
+        if (ZipEncodingHelper.IsEncrypted(archivePath))
+        {
+            if (!SevenZipTool.IsAvailable)
+                throw new NotSupportedException(L10n.T("需要安装 7z 命令行工具才能解压加密的 ZIP 压缩包"));
+            if (string.IsNullOrEmpty(password))
+                throw new ArchivePasswordRequiredException(Path.GetFullPath(archivePath));
+            SevenZipTool.Extract(archivePath, destination, selection, cancellationToken, password);
+            return;
+        }
+
         using var archive = ZipEncodingHelper.OpenRead(archivePath);
         var destinationFull = Path.GetFullPath(destination);
         var total = archive.Entries.Count;

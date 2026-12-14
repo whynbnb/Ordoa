@@ -134,8 +134,12 @@ public sealed class ArchiveFileSystem : FileSystemBase
             try
             {
                 fileSystem.BuildIndex(cancellationToken);
+                if (fileSystem._hasEncryptedEntries && format == ArchiveFormat.Zip && !SevenZipTool.IsAvailable)
+                {
+                    throw new NotSupportedException(L10n.T("需要安装 7z 命令行工具才能读取加密的 ZIP 压缩包"));
+                }
                 if (fileSystem._hasEncryptedEntries && string.IsNullOrEmpty(password) &&
-                    format is ArchiveFormat.SevenZip or ArchiveFormat.Rar)
+                    format is ArchiveFormat.Zip or ArchiveFormat.SevenZip or ArchiveFormat.Rar)
                 {
                     throw new ArchivePasswordRequiredException(Path.GetFullPath(archivePath));
                 }
@@ -279,6 +283,7 @@ public sealed class ArchiveFileSystem : FileSystemBase
 
     private void BuildZipIndex(CancellationToken cancellationToken)
     {
+        _hasEncryptedEntries = ZipEncodingHelper.IsEncrypted(ArchivePath);
         using var archive = ZipEncodingHelper.OpenRead(ArchivePath);
         foreach (var entry in archive.Entries)
         {
@@ -381,6 +386,13 @@ public sealed class ArchiveFileSystem : FileSystemBase
 
         if (Format == ArchiveFormat.Zip)
         {
+            if (_hasEncryptedEntries)
+            {
+                output.Dispose();
+                SevenZipTool.ExtractEntry(ArchivePath, entryName, destination, cancellationToken, _password);
+                return;
+            }
+
             using var archive = ZipEncodingHelper.OpenRead(ArchivePath);
             // Duplicate entries resolve to the last matching entry, matching the index.
             ZipArchiveEntry? entry = null;

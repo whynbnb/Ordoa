@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using Ordoa.Core.Services;
@@ -42,6 +43,84 @@ public static class ZipEncodingHelper
             .OrderByDescending(candidate => Score(candidate.Names))
             .First();
         return best.Names.Any(name => name.Contains('\uFFFD')) ? null : best.Encoding;
+    }
+
+    /// <summary>True when any ZIP central-directory entry has the encryption flag set.</summary>
+    public static bool IsEncrypted(string archivePath)
+    {
+        try
+        {
+            using var stream = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length < 22)
+                return false;
+
+            var tailLength = (int)Math.Min(stream.Length, 22 + ushort.MaxValue);
+            var tail = new byte[tailLength];
+            stream.Seek(stream.Length - tailLength, SeekOrigin.Begin);
+            stream.ReadExactly(tail);
+
+            var eocd = -1;
+            for (var i = tail.Length - 22; i >= 0; i--)
+            {
+                if (tail[i] != 0x50 || tail[i + 1] != 0x4b || tail[i + 2] != 0x05 || tail[i + 3] != 0x06)
+                    continue;
+                var commentLength = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(i + 20, 2));
+                if (i + 22 + commentLength != tail.Length)
+                    continue;
+                eocd = i;
+                break;
+            }
+            if (eocd < 0)
+                return false;
+
+            long entryCount = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(eocd + 10, 2));
+            long centralOffset = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(eocd + 16, 4));
+            if ((entryCount == ushort.MaxValue || centralOffset == uint.MaxValue) && eocd >= 20 &&
+                tail[eocd - 20] == 0x50 && tail[eocd - 19] == 0x4b &&
+                tail[eocd - 18] == 0x06 && tail[eocd - 17] == 0x07)
+            {
+                var zip64Offset = BinaryPrimitives.ReadInt64LittleEndian(tail.AsSpan(eocd - 12, 8));
+                if (zip64Offset >= 0 && zip64Offset + 56 <= stream.Length)
+                {
+                    var zip64 = new byte[56];
+                    stream.Seek(zip64Offset, SeekOrigin.Begin);
+                    stream.ReadExactly(zip64);
+                    if (zip64[0] == 0x50 && zip64[1] == 0x4b && zip64[2] == 0x06 && zip64[3] == 0x06)
+                    {
+                        entryCount = BinaryPrimitives.ReadInt64LittleEndian(zip64.AsSpan(32, 8));
+                        centralOffset = BinaryPrimitives.ReadInt64LittleEndian(zip64.AsSpan(48, 8));
+                    }
+                }
+            }
+
+            if (entryCount <= 0 || centralOffset < 0 || centralOffset >= stream.Length)
+                return false;
+
+            stream.Seek(centralOffset, SeekOrigin.Begin);
+            var header = new byte[46];
+            for (long index = 0; index < entryCount; index++)
+            {
+                if (stream.Position + 46 > stream.Length)
+                    break;
+                stream.ReadExactly(header);
+                if (header[0] != 0x50 || header[1] != 0x4b || header[2] != 0x01 || header[3] != 0x02)
+                    break;
+                var flags = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(8, 2));
+                if ((flags & 1) != 0)
+                    return true;
+                var skip = (long)BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(28, 2)) +
+                           BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(30, 2)) +
+                           BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(32, 2));
+                if (stream.Position + skip > stream.Length)
+                    break;
+                stream.Seek(skip, SeekOrigin.Current);
+            }
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static ZipArchive OpenRead(string archivePath, FileShare share = FileShare.Read)

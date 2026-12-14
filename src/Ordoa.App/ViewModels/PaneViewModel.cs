@@ -2396,7 +2396,25 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         Toast(L10n.T("正在解压"), archive.Name, false);
         try
         {
-            var destination = await ArchiveService.ExtractAsync(archive.Path, CurrentPath).ConfigureAwait(true);
+            string? password = null;
+            string destination;
+            try
+            {
+                destination = await ArchiveService.ExtractAsync(archive.Path, CurrentPath, password: password)
+                    .ConfigureAwait(true);
+            }
+            catch (ArchivePasswordRequiredException)
+            {
+                password = await _services.Dialogs.PromptAsync(
+                    L10n.T("压缩包需要密码"), L10n.T("密码"), string.Empty).ConfigureAwait(true);
+                if (string.IsNullOrEmpty(password))
+                {
+                    Toast(L10n.T("已取消"), archive.Name, false);
+                    return;
+                }
+                destination = await ArchiveService.ExtractAsync(archive.Path, CurrentPath, password: password)
+                    .ConfigureAwait(true);
+            }
             await RefreshAsync().ConfigureAwait(true);
             Toast(L10n.T("解压完成"), Path.GetFileName(destination), false);
         }
@@ -2433,8 +2451,24 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             else if (PrimarySelection is { IsDirectory: false } item &&
                      ArchiveService.IsSupportedArchive(item.Name))
             {
-                await ArchiveService.ExtractAsync(item.Path, destination, createSubfolder: true)
-                    .ConfigureAwait(true);
+                string? password = null;
+                try
+                {
+                    await ArchiveService.ExtractAsync(item.Path, destination, createSubfolder: true,
+                        password: password).ConfigureAwait(true);
+                }
+                catch (ArchivePasswordRequiredException)
+                {
+                    password = await _services.Dialogs.PromptAsync(
+                        L10n.T("压缩包需要密码"), L10n.T("密码"), string.Empty).ConfigureAwait(true);
+                    if (string.IsNullOrEmpty(password))
+                    {
+                        Toast(L10n.T("已取消"), item.Name, false);
+                        return;
+                    }
+                    await ArchiveService.ExtractAsync(item.Path, destination, createSubfolder: true,
+                        password: password).ConfigureAwait(true);
+                }
                 await RefreshAsync().ConfigureAwait(true);
                 Toast(L10n.T("解压完成"), destination, false);
             }

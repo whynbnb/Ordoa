@@ -1758,5 +1758,7 @@
  "选择目标文件夹并复制选中的项目": "Choose a destination folder and copy the selected items",
  "选择目标文件夹并移动选中的项目": "Choose a destination folder and move the selected items",
  "预览图片": "Image preview",
- "预览文本": "Text preview"
+ "预览文本": "Text preview",
+ "需要安装 7z 命令行工具才能读取加密的 ZIP 压缩包": "Install the 7z command-line tool to read encrypted ZIP archives",
+ "需要安装 7z 命令行工具才能解压加密的 ZIP 压缩包": "Install the 7z command-line tool to extract encrypted ZIP archives"
 }
