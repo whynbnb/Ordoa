@@ -485,11 +485,42 @@ public static class ArchiveService
         try
         {
             var normalized = entryName.Replace('\\', '/').TrimStart('/');
-            var full = Path.GetFullPath(Path.Combine(destinationRoot, normalized));
-            var prefix = destinationRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            if (!full.StartsWith(prefix, StringComparison.Ordinal) &&
-                !string.Equals(full, destinationRoot, StringComparison.Ordinal))
+            if (normalized.Length == 0)
                 return null;
+            if (OperatingSystem.IsWindows() && normalized.Split('/').Any(segment => segment.Contains(':')))
+                return null;
+
+            var root = Path.GetFullPath(destinationRoot).TrimEnd(Path.DirectorySeparatorChar);
+            var full = Path.GetFullPath(Path.Combine(root,
+                normalized.Replace('/', Path.DirectorySeparatorChar)));
+            var prefix = root + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(prefix, StringComparison.Ordinal) &&
+                !string.Equals(full, root, StringComparison.Ordinal))
+                return null;
+
+            // Refuse to write through a symlink/reparse point that already exists
+            // inside the extraction folder.
+            var relative = Path.GetRelativePath(root, full);
+            var current = root;
+            foreach (var segment in relative.Split(Path.DirectorySeparatorChar,
+                         StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, segment);
+                try
+                {
+                    if (Path.Exists(current))
+                    {
+                        var attributes = File.GetAttributes(current);
+                        if ((attributes & FileAttributes.ReparsePoint) != 0)
+                            return null;
+                    }
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    // Component does not exist yet.
+                }
+            }
+
             return full;
         }
         catch
