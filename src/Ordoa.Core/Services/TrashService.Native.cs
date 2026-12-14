@@ -414,15 +414,20 @@ public sealed partial class TrashService
             // Fall back to the shell's own Restore verb.
             RestoreViaShellVerb(trashPath);
 
-            destination = string.IsNullOrWhiteSpace(original) ? string.Empty : original;
-            if (!string.IsNullOrWhiteSpace(destination))
+            var stillInTrash = File.Exists(trashPath) || Directory.Exists(trashPath);
+            if (stillInTrash)
+                throw new IOException(L10n.T("恢复失败"));
+
+            if (!string.IsNullOrWhiteSpace(original))
             {
-                WaitForWindowsPath(destination, TimeSpan.FromSeconds(5));
-                if (File.Exists(destination) || Directory.Exists(destination))
-                    return destination;
+                WaitForWindowsPath(original, TimeSpan.FromSeconds(2));
+                return original;
             }
 
-            throw new IOException(L10n.T("恢复失败"));
+            // The shell restored the item but no original path metadata was
+            // available; the payload is gone from the recycle bin, so treat it
+            // as restored instead of reporting a false failure.
+            return string.Empty;
         }, cancellationToken);
     }
 
