@@ -2,11 +2,11 @@
   <a href="README.md">English</a> · <b>简体中文</b>
 </p>
 
-> Vibe Coding而成（DeepSeek V4.1 Flash / OpenCode）
-
 <p align="center">
   <img src="src/Ordoa.App/Assets/ordoa.png" width="96" alt="Ordoa logo" />
 </p>
+
+> Vibe Coding 而成（DeepSeek V4.1 Flash 1017 / OpenCode / HITL）
 
 <h1 align="center">Ordoa</h1>
 
