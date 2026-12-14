@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -3420,9 +3422,13 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         try
         {
             var safeName = string.Join("_", item.Name.Split(Path.GetInvalidFileNameChars()));
+            if (safeName.Length > 80)
+                safeName = safeName[^80..];
+            var pathHash = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(item.Path)))[..16].ToLowerInvariant();
             var directory = Path.Combine(AppPaths.CacheDirectory, "open", FileSystem.Id);
             Directory.CreateDirectory(directory);
-            var localPath = Path.Combine(directory, safeName);
+            var localPath = Path.Combine(directory, pathHash + "-" + safeName);
 
             Toast(L10n.T("正在下载"), item.Name, false);
             await using (var input = await FileSystem.OpenReadAsync(item.Path).ConfigureAwait(true))
