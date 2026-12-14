@@ -157,9 +157,19 @@ public sealed class FtpFileSystem : FileSystemBase
             await EnsureConnectedAsync(cancellationToken).ConfigureAwait(false);
             path = NormalizePath(path);
             if (await _client.DirectoryExists(path, cancellationToken).ConfigureAwait(false))
+            {
+                if (!recursive)
+                {
+                    var entries = await _client.GetListing(path, cancellationToken).ConfigureAwait(false);
+                    if (entries.Any(entry => entry.Name is not ("." or "..")))
+                        throw new IOException(L10n.T("目录不为空"));
+                }
                 await _client.DeleteDirectory(path, cancellationToken).ConfigureAwait(false);
+            }
             else
+            {
                 await _client.DeleteFile(path, cancellationToken).ConfigureAwait(false);
+            }
         }, cancellationToken);
 
     public override Task MoveAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
