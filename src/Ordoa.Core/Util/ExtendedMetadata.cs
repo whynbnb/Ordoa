@@ -188,7 +188,9 @@ public static class ExtendedMetadata
     {
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS())
             throw new NotSupportedException(L10n.T("此平台不支持修改所有者和用户组"));
-        if (string.IsNullOrWhiteSpace(owner) || string.IsNullOrWhiteSpace(group))
+        var ownerText = owner.Trim();
+        var groupText = group.Trim();
+        if (ownerText.Length == 0 && groupText.Length == 0)
             throw new ArgumentException(L10n.T("请输入所有者和用户组"));
 
         var start = new ProcessStartInfo("chown")
@@ -198,7 +200,11 @@ public static class ExtendedMetadata
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        start.ArgumentList.Add(owner.Trim() + ":" + group.Trim());
+        start.ArgumentList.Add(ownerText.Length == 0
+            ? ":" + groupText
+            : groupText.Length == 0
+                ? ownerText
+                : ownerText + ":" + groupText);
         start.ArgumentList.Add("--");
         start.ArgumentList.Add(path);
 
