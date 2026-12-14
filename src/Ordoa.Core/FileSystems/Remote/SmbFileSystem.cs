@@ -127,11 +127,21 @@ public sealed class SmbFileSystem : FileSystemBase
         {
             return await GetEntryAsync(path, cancellationToken).ConfigureAwait(false) is not null;
         }
-        catch
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (IOException ex) when (IsMissingStatus(ex))
         {
             return false;
         }
     }
+
+    private static bool IsMissingStatus(IOException exception)
+        => exception.Message.Contains(nameof(NTStatus.STATUS_OBJECT_NAME_NOT_FOUND), StringComparison.Ordinal) ||
+           exception.Message.Contains(nameof(NTStatus.STATUS_OBJECT_PATH_NOT_FOUND), StringComparison.Ordinal) ||
+           exception.Message.Contains(nameof(NTStatus.STATUS_NO_SUCH_FILE), StringComparison.Ordinal) ||
+           exception.Message.Contains(nameof(NTStatus.STATUS_NOT_FOUND), StringComparison.Ordinal);
 
     public override async Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken = default)
     {
