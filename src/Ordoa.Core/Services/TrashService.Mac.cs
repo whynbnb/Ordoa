@@ -253,17 +253,20 @@ public sealed partial class TrashService
         var trashPath = await MoveMacItemToTrashAsync(path, cancellationToken).ConfigureAwait(false);
         var deletedAt = DateTimeOffset.Now;
 
-        Directory.CreateDirectory(HomeInfoDirectory);
         var infoPath = Path.Combine(HomeInfoDirectory, Path.GetFileName(trashPath) + ".trashinfo");
+        var sidecarWritten = false;
         try
         {
+            Directory.CreateDirectory(HomeInfoDirectory);
             await File.WriteAllTextAsync(infoPath, BuildInfo(path, deletedAt),
-                new UTF8Encoding(false), cancellationToken).ConfigureAwait(false);
+                new UTF8Encoding(false), CancellationToken.None).ConfigureAwait(false);
+            sidecarWritten = true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
-            // Losing our sidecar only means that this item cannot be restored
-            // from Ordoa; it stays visible and recoverable from Finder.
+            // The item has already been moved to Trash; losing the sidecar only
+            // affects restores through Ordoa, so never report the move as failed.
+            Log.Warn($"写入回收站还原信息失败: {infoPath}", ex);
         }
 
         var entry = new FileEntry
@@ -276,7 +279,8 @@ public sealed partial class TrashService
             DeletedAt = deletedAt,
             OriginalPath = path,
         };
-        return new TrashEntry(entry, HomeLocation, trashPath, infoPath, path, deletedAt);
+        return new TrashEntry(entry, HomeLocation, trashPath, sidecarWritten ? infoPath : string.Empty,
+            path, deletedAt);
     }
 
     private async Task<string> MoveMacItemToTrashAsync(string path, CancellationToken cancellationToken)
