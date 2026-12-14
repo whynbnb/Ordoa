@@ -228,7 +228,10 @@ public sealed class LocalFileSystem : FileSystemBase
         if (GetAttributesOrNull(path) is { } attrs && (attrs & FileAttributes.ReparsePoint) != 0)
         {
             // Never recurse through a symlink; remove the link itself.
-            File.Delete(path);
+            if (IsWindows && (attrs & FileAttributes.Directory) != 0)
+                Directory.Delete(path, recursive: false);
+            else
+                File.Delete(path);
             return Task.CompletedTask;
         }
 
