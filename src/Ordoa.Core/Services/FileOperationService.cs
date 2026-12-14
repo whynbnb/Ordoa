@@ -91,6 +91,10 @@ public sealed partial class FileOperationItem : ObservableObject
     private CancellationTokenSource _cts = new();
     private OperationState _stateBeforePause = OperationState.Running;
     private readonly object _failureSync = new();
+    private int _logicalState = (int)OperationState.Queued;
+
+    internal OperationState LogicalState => (OperationState)Volatile.Read(ref _logicalState);
+    internal void SetLogicalState(OperationState state) => Volatile.Write(ref _logicalState, (int)state);
 
     public FileOperationItem(string title, string detail, OperationKind kind)
     {
@@ -193,6 +197,7 @@ public sealed partial class FileOperationItem : ObservableObject
             return;
         _stateBeforePause = State;
         _pauseGate.Pause();
+        SetLogicalState(OperationState.Paused);
         State = OperationState.Paused;
     }
 
@@ -204,6 +209,7 @@ public sealed partial class FileOperationItem : ObservableObject
         State = _stateBeforePause is OperationState.Scanning
             ? OperationState.Scanning
             : OperationState.Running;
+        SetLogicalState(State);
     }
 
     public Task WaitIfPausedAsync(CancellationToken cancellationToken)
@@ -513,7 +519,7 @@ public sealed class FileOperationService : IDisposable
         try
         {
             await job.Work(item.Token).ConfigureAwait(false);
-            if (item.State is OperationState.Running or OperationState.Scanning)
+            if (item.LogicalState is OperationState.Running or OperationState.Scanning)
                 SetState(item, OperationState.Completed);
         }
         catch (OperationCanceledException)
@@ -570,7 +576,7 @@ public sealed class FileOperationService : IDisposable
         var scan = await ScanSourcesAsync(item, entries.Select(entry => entry.Source).ToList(), cancellationToken)
             .ConfigureAwait(false);
         var tracker = new JobTracker(item, this, scan.TotalBytes, scan.TotalItems, scan.Indeterminate);
-        if (item.State != OperationState.Paused)
+        if (item.LogicalState != OperationState.Paused)
             SetState(item, OperationState.Running);
         tracker.Report(true);
 
@@ -1214,6 +1220,7 @@ public sealed class FileOperationService : IDisposable
 
     internal void SetState(FileOperationItem item, OperationState state)
     {
+        item.SetLogicalState(state);
         if (_post is null)
             item.State = state;
         else
