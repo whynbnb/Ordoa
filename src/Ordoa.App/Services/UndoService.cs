@@ -837,20 +837,53 @@ public sealed class UndoService
 
         if (entry.IsDirectory)
         {
-            await destinationFileSystem.CreateDirectoryAsync(destinationPath, cancellationToken).ConfigureAwait(false);
-            var children = await sourceFileSystem.ListAsync(sourcePath, cancellationToken).ConfigureAwait(false);
-            foreach (var child in children)
+            var created = !await destinationFileSystem.ExistsAsync(destinationPath, cancellationToken)
+                .ConfigureAwait(false);
+            if (created)
             {
-                var childSource = sourceFileSystem.Combine(sourcePath, child.Name);
-                var childDestination = destinationFileSystem.Combine(destinationPath, child.Name);
-                await CopyEntryAsync(sourceFileSystem, child, childSource, destinationFileSystem, childDestination,
-                    cancellationToken).ConfigureAwait(false);
+                await destinationFileSystem.CreateDirectoryAsync(destinationPath, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            try
+            {
+                var children = await sourceFileSystem.ListAsync(sourcePath, cancellationToken).ConfigureAwait(false);
+                foreach (var child in children)
+                {
+                    var childSource = sourceFileSystem.Combine(sourcePath, child.Name);
+                    var childDestination = destinationFileSystem.Combine(destinationPath, child.Name);
+                    await CopyEntryAsync(sourceFileSystem, child, childSource, destinationFileSystem, childDestination,
+                        cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                if (created)
+                {
+                    try
+                    {
+                        await destinationFileSystem.DeleteAsync(destinationPath, true, CancellationToken.None)
+                            .ConfigureAwait(false);
+                    }
+                    catch { /* best effort cleanup */ }
+                }
+                throw;
             }
         }
         else
         {
-            await destinationFileSystem
-                .CopyFileAsync(sourcePath, destinationPath, false, null, cancellationToken).ConfigureAwait(false);
+            // Stream between the two file systems. Calling CopyFileAsync on the
+            // destination would resolve sourcePath against the wrong provider.
+            await using var input = await sourceFileSystem.OpenReadAsync(sourcePath, cancellationToken)
+                .ConfigureAwait(false);
+            await using var output = await destinationFileSystem.OpenWriteAsync(destinationPath,
+                overwrite: false, expectedLength: entry.Size > 0 ? entry.Size : null, cancellationToken)
+                .ConfigureAwait(false);
+            var buffer = new byte[128 * 1024];
+            int read;
+            while ((read = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+            await output.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
 
         try
