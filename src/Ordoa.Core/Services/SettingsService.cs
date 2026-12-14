@@ -316,6 +316,8 @@ public sealed class AppSettings
     public bool ContextMenuShowTerminal { get; set; } = true;
     public bool ContextMenuShowAdmin { get; set; } = true;
     public bool ContextMenuShowProperties { get; set; } = true;
+    /// <summary>Advanced context-menu ids promoted to the top level instead of the Advanced submenu.</summary>
+    public List<string> ContextMenuTopLevelAdvancedItems { get; set; } = [];
 
     /// <summary>Whether terminals are discovered from PATH or supplied manually.</summary>
     public TerminalDetectionMode TerminalMode { get; set; } = TerminalDetectionMode.Auto;
@@ -344,6 +346,7 @@ public sealed class AppSettings
         clone.HiddenSidebarSections = [.. HiddenSidebarSections];
         clone.TopPinnedSidebarSections = [.. TopPinnedSidebarSections];
         clone.BottomPinnedSidebarSections = [.. BottomPinnedSidebarSections];
+        clone.ContextMenuTopLevelAdvancedItems = [.. ContextMenuTopLevelAdvancedItems];
         clone.OpenWithDefaults = new Dictionary<string, string>(OpenWithDefaults, StringComparer.Ordinal);
         clone.ShortcutOverrides = new Dictionary<string, string>(ShortcutOverrides, StringComparer.Ordinal);
         clone.ColumnOrder = [.. ColumnOrder];
@@ -450,6 +453,8 @@ public sealed class SettingsService
             .ToList();
         if (!Enum.IsDefined(Current.TerminalMode))
             Current.TerminalMode = TerminalDetectionMode.Auto;
+        Current.ContextMenuTopLevelAdvancedItems = ContextMenuAdvancedCatalog.Normalize(
+            Current.ContextMenuTopLevelAdvancedItems);
         if (!Enum.IsDefined(Current.GridThumbnailSize))
             Current.GridThumbnailSize = GridThumbnailSize.Medium;
         if (!Enum.IsDefined(Current.ListDensity))

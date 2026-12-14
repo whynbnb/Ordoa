@@ -1348,42 +1348,43 @@
             <StackPanel Spacing="7">
               <CheckBox Content="{loc:Tr 显示「复制到… / 移动到…」}"
                         IsChecked="{Binding ContextMenuShowCopyTo, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「粘贴为符号链接」}"
-                        IsChecked="{Binding ContextMenuShowPasteLink, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「批量重命名」}"
-                        IsChecked="{Binding ContextMenuShowBatchRename, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「标签与颜色」}"
-                        IsChecked="{Binding ContextMenuShowTags, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「创建链接」}"
-                        IsChecked="{Binding ContextMenuShowLinks, Mode=TwoWay}" />
             </StackPanel>
 
             <TextBlock Text="{loc:Tr 工具}" Classes="section" />
             <StackPanel Spacing="7">
               <CheckBox Content="{loc:Tr 显示「压缩与解压」子菜单}"
                         IsChecked="{Binding ContextMenuShowCompress, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「工具」子菜单（校验和、文件夹大小、分析、Git 状态）}"
-                        IsChecked="{Binding ContextMenuShowTools, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「比较」子菜单}"
-                        IsChecked="{Binding ContextMenuShowCompare, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「批量转换图片」}"
-                        IsChecked="{Binding ContextMenuShowImageConvert, Mode=TwoWay}" />
             </StackPanel>
 
             <TextBlock Text="{loc:Tr 终端与系统}" Classes="section" />
             <StackPanel Spacing="7">
               <CheckBox Content="{loc:Tr 显示「终端」与自定义命令}"
                         IsChecked="{Binding ContextMenuShowTerminal, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「管理员操作」}"
-                        IsChecked="{Binding ContextMenuShowAdmin, Mode=TwoWay}" />
-              <CheckBox Content="{loc:Tr 显示「批量权限」与「属性」}"
-                        IsChecked="{Binding ContextMenuShowProperties, Mode=TwoWay}" />
             </StackPanel>
+
+            <TextBlock Text="{loc:Tr 高级选项}" Classes="section" />
+            <TextBlock Classes="fieldhint" TextWrapping="Wrap"
+                       Text="{loc:Tr 以下功能默认收进右键菜单的「高级选项」子菜单，可单独设置为隐藏、保留在高级选项或直接显示在第一级。}" />
+            <ItemsControl ItemsSource="{Binding ContextMenuAdvancedItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ContextMenuAdvancedItemViewModel">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,2">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <ComboBox Grid.Column="1" Width="126" VerticalAlignment="Center"
+                              SelectedIndex="{Binding PlacementIndex, Mode=TwoWay}">
+                      <ComboBoxItem Content="{loc:Tr 隐藏}" />
+                      <ComboBoxItem Content="{loc:Tr 高级选项}" />
+                      <ComboBoxItem Content="{loc:Tr 第一级}" />
+                    </ComboBox>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <Border Classes="divider" />
 
             <TextBlock Classes="fieldhint"
-                       Text="{loc:Tr 关闭后对应项目会从右键菜单中隐藏；快捷键与命令面板不受影响。}"
+                       Text="{loc:Tr 高级选项中的项目可设置为隐藏、保留在「高级选项」子菜单，或显示在第一级；快捷键与命令面板不受影响。}"
                        TextWrapping="Wrap" />
           </StackPanel>
         </StackPanel>

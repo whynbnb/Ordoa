@@ -1616,5 +1616,11 @@
  "不固定": "Not pinned",
  "固定顶部": "Pin to top",
  "固定底部": "Pin to bottom",
- "可分别设置每个分组是否显示、是否固定到顶部或底部，并调整顺序；固定的分组不会随内容滚动。": "Choose whether each group is visible, pinned to the top or bottom, and reorder it. Pinned groups do not scroll with the rest."
+ "可分别设置每个分组是否显示、是否固定到顶部或底部，并调整顺序；固定的分组不会随内容滚动。": "Choose whether each group is visible, pinned to the top or bottom, and reorder it. Pinned groups do not scroll with the rest.",
+ "高级选项": "Advanced options",
+ "以下功能默认收进右键菜单的「高级选项」子菜单，可单独设置为隐藏、保留在高级选项或直接显示在第一级。": "These features are placed in the context menu's Advanced options submenu by default. Each can be hidden, kept in Advanced options, or shown at the top level.",
+ "第一级": "Top level",
+ "工具（校验和、文件夹大小、分析、Git 状态）": "Tools (checksums, folder size, analysis, Git status)",
+ "批量权限与属性": "Batch permissions and properties",
+ "高级选项中的项目可设置为隐藏、保留在「高级选项」子菜单，或显示在第一级；快捷键与命令面板不受影响。": "Items in Advanced options can be hidden, kept in the Advanced options submenu, or shown at the top level; keyboard shortcuts and the command palette are unaffected."
 }

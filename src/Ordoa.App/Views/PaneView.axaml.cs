@@ -1416,6 +1416,14 @@ public partial class PaneView : UserControl
             menu.Items.Add(new Separator());
         }
 
+        var promotedAdvanced = new HashSet<string>(
+            settings.ContextMenuTopLevelAdvancedItems ?? [], StringComparer.Ordinal);
+        var advancedMenu = new MenuItem { Header = L10n.T("高级选项") };
+        bool ShowAtTopLevel(bool visible, string key)
+            => visible && promotedAdvanced.Contains(key);
+        bool ShowInAdvanced(bool visible, string key)
+            => visible && !promotedAdvanced.Contains(key);
+
         // Open and navigate. Secondary open actions live in one submenu to
         // keep more of the frequently used commands visible.
         menu.Items.Add(MenuItem(L10n.T("打开"), () => pane.OpenAsync(), pane.HasSelection));
@@ -1461,7 +1469,7 @@ public partial class PaneView : UserControl
             menu.Items.Add(MenuItem(L10n.T("移动到…"), () => pane.CopySelectionToAsync(true),
                 pane.HasSelection && !pane.IsTrash && !pane.IsArchive));
         }
-        if (settings.ContextMenuShowPasteLink)
+        if (ShowAtTopLevel(settings.ContextMenuShowPasteLink, ContextMenuAdvancedCatalog.PasteLink))
         {
             menu.Items.Add(MenuItem(L10n.T("粘贴为符号链接"), pane.PasteAsLinkAsync,
                 pane.IsLocal && !pane.IsTrash && !pane.IsArchive));
@@ -1477,12 +1485,14 @@ public partial class PaneView : UserControl
             pane.DuplicateSelection();
             return Task.CompletedTask;
         }, pane.HasSelection && !pane.IsTrash && !pane.IsArchive));
-        if (settings.ContextMenuShowBatchRename)
+        if (ShowAtTopLevel(settings.ContextMenuShowBatchRename, ContextMenuAdvancedCatalog.BatchRename))
+        {
             menu.Items.Add(MenuItem(L10n.T("批量重命名"), pane.BatchRenameAsync, pane.CanBatchRename));
-        if (settings.ContextMenuShowTags)
-            AddTagMenu(menu, pane);
-        if (settings.ContextMenuShowLinks)
-            AddLinkMenu(menu, pane);
+        }
+        if (ShowAtTopLevel(settings.ContextMenuShowTags, ContextMenuAdvancedCatalog.Tags))
+            AddTagMenu(menu.Items, pane);
+        if (ShowAtTopLevel(settings.ContextMenuShowLinks, ContextMenuAdvancedCatalog.Links))
+            AddLinkMenu(menu.Items, pane);
 
         if (pane.IsTrash)
         {
@@ -1512,29 +1522,32 @@ public partial class PaneView : UserControl
             }
         }
 
-        if (settings.ContextMenuShowAdmin && pane.CanElevate)
-            AddAdminMenu(menu, pane);
+        if (ShowAtTopLevel(settings.ContextMenuShowAdmin, ContextMenuAdvancedCatalog.Admin) &&
+            pane.CanElevate)
+        {
+            AddAdminMenu(menu.Items, pane);
+        }
         if (pane.IsArchive)
-            AddArchiveMenu(menu, pane);
+            AddArchiveMenu(menu.Items, pane);
 
         // Grouped tools.
         var addedTools = false;
         if (settings.ContextMenuShowCompress)
         {
-            AddCompressMenu(menu, pane);
+            AddCompressMenu(menu.Items, pane);
             addedTools = true;
         }
-        if (settings.ContextMenuShowTools)
+        if (ShowAtTopLevel(settings.ContextMenuShowTools, ContextMenuAdvancedCatalog.Tools))
         {
-            AddToolsMenu(menu, pane);
+            AddToolsMenu(menu.Items, pane);
             addedTools = true;
         }
-        if (settings.ContextMenuShowCompare)
+        if (ShowAtTopLevel(settings.ContextMenuShowCompare, ContextMenuAdvancedCatalog.Compare))
         {
-            AddCompareMenu(menu, pane);
+            AddCompareMenu(menu.Items, pane);
             addedTools = true;
         }
-        if (settings.ContextMenuShowImageConvert)
+        if (ShowAtTopLevel(settings.ContextMenuShowImageConvert, ContextMenuAdvancedCatalog.ImageConvert))
         {
             menu.Items.Add(MenuItem(L10n.T("批量转换图片…"), pane.ConvertImagesAsync,
                 pane.CanConvertImages));
@@ -1547,8 +1560,8 @@ public partial class PaneView : UserControl
         var addedTerminal = false;
         if (settings.ContextMenuShowTerminal)
         {
-            addedTerminal |= AddTerminalMenuItems(menu, pane);
-            addedTerminal |= AddCustomCommandMenuItems(menu, pane);
+            addedTerminal |= AddTerminalMenuItems(menu.Items, pane);
+            addedTerminal |= AddCustomCommandMenuItems(menu.Items, pane);
         }
         if (addedTerminal)
             menu.Items.Add(new Separator());
@@ -1556,7 +1569,7 @@ public partial class PaneView : UserControl
         // Paths and properties.
         menu.Items.Add(MenuItem(L10n.T("复制路径"), pane.CopyPathAsync, true));
         menu.Items.Add(MenuItem(L10n.T("复制名称"), pane.CopyNameAsync, pane.HasSelection));
-        if (settings.ContextMenuShowProperties)
+        if (ShowAtTopLevel(settings.ContextMenuShowProperties, ContextMenuAdvancedCatalog.Properties))
         {
             menu.Items.Add(MenuItem(L10n.T("批量权限…"), pane.BatchPermissionsAsync,
                 pane.CanBatchPermissions));
@@ -1574,6 +1587,66 @@ public partial class PaneView : UserControl
             return Task.CompletedTask;
         }, pane.CanSelectAll));
         menu.Items.Add(MenuItem(L10n.T("刷新"), pane.RefreshAsync, true));
+
+        // Advanced submenu. These entries stay out of the first level until the
+        // user promotes them in Settings.
+        void AddAdvancedGroup(Action<ItemCollection> add)
+        {
+            var start = advancedMenu.Items.Count;
+            add(advancedMenu.Items);
+            if (advancedMenu.Items.Count > start && start > 0)
+                advancedMenu.Items.Insert(start, new Separator());
+        }
+
+        AddAdvancedGroup(items =>
+        {
+            if (ShowInAdvanced(settings.ContextMenuShowPasteLink, ContextMenuAdvancedCatalog.PasteLink))
+            {
+                items.Add(MenuItem(L10n.T("粘贴为符号链接"), pane.PasteAsLinkAsync,
+                    pane.IsLocal && !pane.IsTrash && !pane.IsArchive));
+            }
+            if (ShowInAdvanced(settings.ContextMenuShowBatchRename, ContextMenuAdvancedCatalog.BatchRename))
+                items.Add(MenuItem(L10n.T("批量重命名"), pane.BatchRenameAsync, pane.CanBatchRename));
+            if (ShowInAdvanced(settings.ContextMenuShowTags, ContextMenuAdvancedCatalog.Tags))
+                AddTagMenu(items, pane);
+            if (ShowInAdvanced(settings.ContextMenuShowLinks, ContextMenuAdvancedCatalog.Links))
+                AddLinkMenu(items, pane);
+        });
+
+        AddAdvancedGroup(items =>
+        {
+            if (ShowInAdvanced(settings.ContextMenuShowTools, ContextMenuAdvancedCatalog.Tools))
+                AddToolsMenu(items, pane);
+            if (ShowInAdvanced(settings.ContextMenuShowCompare, ContextMenuAdvancedCatalog.Compare))
+                AddCompareMenu(items, pane);
+            if (ShowInAdvanced(settings.ContextMenuShowImageConvert, ContextMenuAdvancedCatalog.ImageConvert))
+            {
+                items.Add(MenuItem(L10n.T("批量转换图片…"), pane.ConvertImagesAsync,
+                    pane.CanConvertImages));
+            }
+        });
+
+        AddAdvancedGroup(items =>
+        {
+            if (ShowInAdvanced(settings.ContextMenuShowAdmin, ContextMenuAdvancedCatalog.Admin) &&
+                pane.CanElevate)
+            {
+                AddAdminMenu(items, pane);
+            }
+            if (ShowInAdvanced(settings.ContextMenuShowProperties, ContextMenuAdvancedCatalog.Properties))
+            {
+                items.Add(MenuItem(L10n.T("批量权限…"), pane.BatchPermissionsAsync,
+                    pane.CanBatchPermissions));
+                if (!showQuickActions)
+                    items.Add(MenuItem(L10n.T("属性"), pane.PropertiesAsync, true));
+            }
+        });
+
+        if (advancedMenu.Items.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(advancedMenu);
+        }
 
         host.ContextMenu = menu;
         menu.Open(host);
@@ -1683,7 +1756,7 @@ public partial class PaneView : UserControl
         menu.MaxHeight = Math.Max(320, screen.Bounds.Height * ratio);
     }
 
-    private void AddTagMenu(ContextMenu menu, PaneViewModel pane)
+    private void AddTagMenu(ItemCollection items, PaneViewModel pane)
     {
         var tagMenu = new MenuItem { Header = L10n.T("标签与颜色") };
         tagMenu.Items.Add(MenuItem(L10n.T("无颜色"), () =>
@@ -1705,10 +1778,10 @@ public partial class PaneView : UserControl
             pane.ClearSelectionTags();
             return Task.CompletedTask;
         }, pane.CanTag));
-        menu.Items.Add(tagMenu);
+        items.Add(tagMenu);
     }
 
-    private void AddLinkMenu(ContextMenu menu, PaneViewModel pane)
+    private void AddLinkMenu(ItemCollection items, PaneViewModel pane)
     {
         var linkMenu = new MenuItem { Header = L10n.T("创建链接") };
         linkMenu.Items.Add(MenuItem(L10n.T("符号链接"), () => pane.CreateSymbolicLinkAsync(false),
@@ -1717,10 +1790,10 @@ public partial class PaneView : UserControl
             pane.CanCreateLink));
         linkMenu.Items.Add(MenuItem(L10n.T("硬链接"), pane.CreateHardLinkAsync,
             pane.CanCreateLink && pane.PrimarySelection is { IsDirectory: false }));
-        menu.Items.Add(linkMenu);
+        items.Add(linkMenu);
     }
 
-    private void AddAdminMenu(ContextMenu menu, PaneViewModel pane)
+    private void AddAdminMenu(ItemCollection items, PaneViewModel pane)
     {
         var adminMenu = new MenuItem { Header = L10n.T("管理员操作") };
         adminMenu.Items.Add(MenuItem(L10n.T("以管理员身份删除"), pane.DeleteElevatedAsync, true));
@@ -1728,10 +1801,10 @@ public partial class PaneView : UserControl
             () => pane.CopyElevatedAsync(false), true));
         adminMenu.Items.Add(MenuItem(L10n.T("以管理员身份移动到…"),
             () => pane.CopyElevatedAsync(true), true));
-        menu.Items.Add(adminMenu);
+        items.Add(adminMenu);
     }
 
-    private void AddArchiveMenu(ContextMenu menu, PaneViewModel pane)
+    private void AddArchiveMenu(ItemCollection items, PaneViewModel pane)
     {
         var archiveMenu = new MenuItem { Header = L10n.T("压缩包操作") };
         archiveMenu.Items.Add(MenuItem(L10n.T("添加文件到压缩包…"), pane.AddFilesToArchiveAsync,
@@ -1740,10 +1813,10 @@ public partial class PaneView : UserControl
             pane.CanEditArchive && pane.SelectedCount == 1));
         archiveMenu.Items.Add(MenuItem(L10n.T("从压缩包删除"), pane.DeleteArchiveSelectionAsync,
             pane.CanEditArchive));
-        menu.Items.Add(archiveMenu);
+        items.Add(archiveMenu);
     }
 
-    private void AddCompressMenu(ContextMenu menu, PaneViewModel pane)
+    private void AddCompressMenu(ItemCollection items, PaneViewModel pane)
     {
         var compressMenu = new MenuItem { Header = L10n.T("压缩与解压") };
         compressMenu.Items.Add(MenuItem(L10n.T("压缩为 ZIP"), () => pane.CompressAsync(false),
@@ -1760,10 +1833,10 @@ public partial class PaneView : UserControl
         compressMenu.Items.Add(MenuItem(L10n.T("解压到此处"), pane.ExtractAsync, pane.CanExtract));
         compressMenu.Items.Add(MenuItem(L10n.T("解压到…"), pane.ExtractSelectionToAsync,
             pane.CanExtractTo));
-        menu.Items.Add(compressMenu);
+        items.Add(compressMenu);
     }
 
-    private void AddToolsMenu(ContextMenu menu, PaneViewModel pane)
+    private void AddToolsMenu(ItemCollection items, PaneViewModel pane)
     {
         var toolsMenu = new MenuItem { Header = L10n.T("工具") };
         toolsMenu.Items.Add(MenuItem(L10n.T("计算校验和"), pane.ChecksumAsync, pane.CanChecksum));
@@ -1775,27 +1848,27 @@ public partial class PaneView : UserControl
             pane.CanAnalyze));
         toolsMenu.Items.Add(MenuItem(L10n.T("Git 状态"), pane.ShowGitStatusAsync,
             pane.CanShowGitStatus));
-        menu.Items.Add(toolsMenu);
+        items.Add(toolsMenu);
     }
 
-    private void AddCompareMenu(ContextMenu menu, PaneViewModel pane)
+    private void AddCompareMenu(ItemCollection items, PaneViewModel pane)
     {
         var compareMenu = new MenuItem { Header = L10n.T("比较") };
         compareMenu.Items.Add(MenuItem(L10n.T("比较选中文件"), pane.CompareSelectionAsync,
             pane.CanCompare));
         compareMenu.Items.Add(MenuItem(L10n.T("比较文件夹…"), pane.CompareFoldersAsync,
             !pane.IsTrash && !pane.IsArchive));
-        menu.Items.Add(compareMenu);
+        items.Add(compareMenu);
     }
 
-    private bool AddTerminalMenuItems(ContextMenu menu, PaneViewModel pane)
+    private bool AddTerminalMenuItems(ItemCollection items, PaneViewModel pane)
     {
         var added = false;
         var contextTerminals = pane.ContextTerminals;
         var defaultTerminal = pane.DefaultContextTerminal;
         if (defaultTerminal is not null)
         {
-            menu.Items.Add(MenuItem(L10n.Format("在 {0} 中打开", defaultTerminal.Name),
+            items.Add(MenuItem(L10n.Format("在 {0} 中打开", defaultTerminal.Name),
                 () => pane.OpenTerminalAsync(defaultTerminal.Id), pane.CanOpenTerminal));
             added = true;
         }
@@ -1818,13 +1891,13 @@ public partial class PaneView : UserControl
                     () => pane.OpenTerminalAsync(id), pane.CanOpenTerminal));
             }
 
-            menu.Items.Add(submenu);
+            items.Add(submenu);
             added = true;
         }
 
         if (pane.EnabledHerdr is not null)
         {
-            menu.Items.Add(MenuItem(L10n.T("在 Herdr 中打开"),
+            items.Add(MenuItem(L10n.T("在 Herdr 中打开"),
                 pane.OpenInHerdrAsync, pane.CanOpenTerminal));
             added = true;
         }
@@ -1832,7 +1905,7 @@ public partial class PaneView : UserControl
         return added;
     }
 
-    private bool AddCustomCommandMenuItems(ContextMenu menu, PaneViewModel pane)
+    private bool AddCustomCommandMenuItems(ItemCollection items, PaneViewModel pane)
     {
         var commands = pane.ContextCustomCommands;
         if (commands.Count == 0)
@@ -1851,7 +1924,7 @@ public partial class PaneView : UserControl
             submenu.Items.Add(item);
         }
 
-        menu.Items.Add(submenu);
+        items.Add(submenu);
         return true;
     }
 

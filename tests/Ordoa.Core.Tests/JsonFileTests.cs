@@ -24,6 +24,7 @@ public sealed class JsonFileTests
                 ShowVolumes = false,
                 ShowHiddenVolumes = true,
                 ShowTagsColumn = true,
+                ContextMenuTopLevelAdvancedItems = ["tools", "pasteLink"],
                 WindowsShellIntegrationEnabled = true,
                 MacFinderServiceEnabled = true,
                 ColumnOrder =
@@ -90,6 +91,7 @@ public sealed class JsonFileTests
             Assert.False(loaded.ShowVolumes);
             Assert.True(loaded.ShowHiddenVolumes);
             Assert.True(loaded.ShowTagsColumn);
+            Assert.Equal(["tools", "pasteLink"], loaded.ContextMenuTopLevelAdvancedItems);
             Assert.True(loaded.WindowsShellIntegrationEnabled);
             Assert.True(loaded.MacFinderServiceEnabled);
             Assert.Equal(7, loaded.ColumnOrder.Count);

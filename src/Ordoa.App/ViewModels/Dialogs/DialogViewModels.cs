@@ -627,6 +627,16 @@ public sealed partial class SidebarSectionSettingViewModel : ObservableObject
     private int _pinPlacementIndex;
 }
 
+public sealed partial class ContextMenuAdvancedItemViewModel : ObservableObject
+{
+    public required string Key { get; init; }
+    public required string Label { get; init; }
+
+    /// <summary>0 = hidden, 1 = Advanced submenu, 2 = top level.</summary>
+    [ObservableProperty]
+    private int _placementIndex;
+}
+
 public sealed partial class VolumeVisibilityViewModel : ObservableObject
 {
     public required string Key { get; init; }
@@ -825,17 +835,29 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         _contextMenuShowReveal = settings.ContextMenuShowReveal;
         _contextMenuShowOpenIn = settings.ContextMenuShowOpenIn;
         _contextMenuShowCopyTo = settings.ContextMenuShowCopyTo;
-        _contextMenuShowPasteLink = settings.ContextMenuShowPasteLink;
-        _contextMenuShowBatchRename = settings.ContextMenuShowBatchRename;
-        _contextMenuShowTags = settings.ContextMenuShowTags;
-        _contextMenuShowLinks = settings.ContextMenuShowLinks;
         _contextMenuShowCompress = settings.ContextMenuShowCompress;
-        _contextMenuShowTools = settings.ContextMenuShowTools;
-        _contextMenuShowCompare = settings.ContextMenuShowCompare;
-        _contextMenuShowImageConvert = settings.ContextMenuShowImageConvert;
         _contextMenuShowTerminal = settings.ContextMenuShowTerminal;
-        _contextMenuShowAdmin = settings.ContextMenuShowAdmin;
-        _contextMenuShowProperties = settings.ContextMenuShowProperties;
+
+        var promo = new HashSet<string>(
+            settings.ContextMenuTopLevelAdvancedItems ?? [], StringComparer.Ordinal);
+        void AddAdvancedItem(string key, bool visible)
+        {
+            ContextMenuAdvancedItems.Add(new ContextMenuAdvancedItemViewModel
+            {
+                Key = key,
+                Label = ContextMenuAdvancedCatalog.Label(key),
+                PlacementIndex = !visible ? 0 : promo.Contains(key) ? 2 : 1,
+            });
+        }
+        AddAdvancedItem(ContextMenuAdvancedCatalog.PasteLink, settings.ContextMenuShowPasteLink);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.BatchRename, settings.ContextMenuShowBatchRename);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.Tags, settings.ContextMenuShowTags);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.Links, settings.ContextMenuShowLinks);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.Tools, settings.ContextMenuShowTools);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.Compare, settings.ContextMenuShowCompare);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.ImageConvert, settings.ContextMenuShowImageConvert);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.Admin, settings.ContextMenuShowAdmin);
+        AddAdvancedItem(ContextMenuAdvancedCatalog.Properties, settings.ContextMenuShowProperties);
         _terminalMode = settings.TerminalMode;
         _manualTerminalName = settings.ManualTerminalName;
         _manualTerminalPath = settings.ManualTerminalPath;
@@ -960,6 +982,8 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     }
 
     public System.Collections.ObjectModel.ObservableCollection<PlaceVisibilityViewModel> Places { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<ContextMenuAdvancedItemViewModel> ContextMenuAdvancedItems { get; } = [];
 
     public System.Collections.ObjectModel.ObservableCollection<SidebarSectionSettingViewModel> SidebarSections { get; } = [];
 
@@ -1304,37 +1328,10 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     private bool _contextMenuShowCopyTo;
 
     [ObservableProperty]
-    private bool _contextMenuShowPasteLink;
-
-    [ObservableProperty]
-    private bool _contextMenuShowBatchRename;
-
-    [ObservableProperty]
-    private bool _contextMenuShowTags;
-
-    [ObservableProperty]
-    private bool _contextMenuShowLinks;
-
-    [ObservableProperty]
     private bool _contextMenuShowCompress;
 
     [ObservableProperty]
-    private bool _contextMenuShowTools;
-
-    [ObservableProperty]
-    private bool _contextMenuShowCompare;
-
-    [ObservableProperty]
-    private bool _contextMenuShowImageConvert;
-
-    [ObservableProperty]
     private bool _contextMenuShowTerminal;
-
-    [ObservableProperty]
-    private bool _contextMenuShowAdmin;
-
-    [ObservableProperty]
-    private bool _contextMenuShowProperties;
 
     [ObservableProperty]
     private bool _showGitCleanCheck;
@@ -1683,17 +1680,23 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         settings.ContextMenuShowReveal = ContextMenuShowReveal;
         settings.ContextMenuShowOpenIn = ContextMenuShowOpenIn;
         settings.ContextMenuShowCopyTo = ContextMenuShowCopyTo;
-        settings.ContextMenuShowPasteLink = ContextMenuShowPasteLink;
-        settings.ContextMenuShowBatchRename = ContextMenuShowBatchRename;
-        settings.ContextMenuShowTags = ContextMenuShowTags;
-        settings.ContextMenuShowLinks = ContextMenuShowLinks;
         settings.ContextMenuShowCompress = ContextMenuShowCompress;
-        settings.ContextMenuShowTools = ContextMenuShowTools;
-        settings.ContextMenuShowCompare = ContextMenuShowCompare;
-        settings.ContextMenuShowImageConvert = ContextMenuShowImageConvert;
         settings.ContextMenuShowTerminal = ContextMenuShowTerminal;
-        settings.ContextMenuShowAdmin = ContextMenuShowAdmin;
-        settings.ContextMenuShowProperties = ContextMenuShowProperties;
+        int AdvancedPlacement(string key) => ContextMenuAdvancedItems
+            .FirstOrDefault(item => item.Key == key)?.PlacementIndex ?? 1;
+        settings.ContextMenuShowPasteLink = AdvancedPlacement(ContextMenuAdvancedCatalog.PasteLink) != 0;
+        settings.ContextMenuShowBatchRename = AdvancedPlacement(ContextMenuAdvancedCatalog.BatchRename) != 0;
+        settings.ContextMenuShowTags = AdvancedPlacement(ContextMenuAdvancedCatalog.Tags) != 0;
+        settings.ContextMenuShowLinks = AdvancedPlacement(ContextMenuAdvancedCatalog.Links) != 0;
+        settings.ContextMenuShowTools = AdvancedPlacement(ContextMenuAdvancedCatalog.Tools) != 0;
+        settings.ContextMenuShowCompare = AdvancedPlacement(ContextMenuAdvancedCatalog.Compare) != 0;
+        settings.ContextMenuShowImageConvert = AdvancedPlacement(ContextMenuAdvancedCatalog.ImageConvert) != 0;
+        settings.ContextMenuShowAdmin = AdvancedPlacement(ContextMenuAdvancedCatalog.Admin) != 0;
+        settings.ContextMenuShowProperties = AdvancedPlacement(ContextMenuAdvancedCatalog.Properties) != 0;
+        settings.ContextMenuTopLevelAdvancedItems = ContextMenuAdvancedItems
+            .Where(item => item.PlacementIndex == 2)
+            .Select(item => item.Key)
+            .ToList();
         settings.TerminalMode = TerminalMode;
         settings.ManualTerminalName = (ManualTerminalName ?? string.Empty).Trim();
         settings.ManualTerminalPath = (ManualTerminalPath ?? string.Empty).Trim();
@@ -1832,17 +1835,10 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         ContextMenuShowReveal = defaults.ContextMenuShowReveal;
         ContextMenuShowOpenIn = defaults.ContextMenuShowOpenIn;
         ContextMenuShowCopyTo = defaults.ContextMenuShowCopyTo;
-        ContextMenuShowPasteLink = defaults.ContextMenuShowPasteLink;
-        ContextMenuShowBatchRename = defaults.ContextMenuShowBatchRename;
-        ContextMenuShowTags = defaults.ContextMenuShowTags;
-        ContextMenuShowLinks = defaults.ContextMenuShowLinks;
         ContextMenuShowCompress = defaults.ContextMenuShowCompress;
-        ContextMenuShowTools = defaults.ContextMenuShowTools;
-        ContextMenuShowCompare = defaults.ContextMenuShowCompare;
-        ContextMenuShowImageConvert = defaults.ContextMenuShowImageConvert;
         ContextMenuShowTerminal = defaults.ContextMenuShowTerminal;
-        ContextMenuShowAdmin = defaults.ContextMenuShowAdmin;
-        ContextMenuShowProperties = defaults.ContextMenuShowProperties;
+        foreach (var item in ContextMenuAdvancedItems)
+            item.PlacementIndex = 1;
         TerminalMode = defaults.TerminalMode;
         ManualTerminalName = defaults.ManualTerminalName;
         ManualTerminalPath = defaults.ManualTerminalPath;
