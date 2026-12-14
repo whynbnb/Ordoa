@@ -358,7 +358,10 @@ public sealed class UndoService
         foreach (var record in active)
         {
             if (!await MatchesAsync(record.DestinationFileSystem, record.DestinationPath, record.DestinationEntry)
-                    .ConfigureAwait(true))
+                    .ConfigureAwait(true) ||
+                record.DestinationEntry?.IsDirectory == true &&
+                !await DirectoryMatchesAsync(record.SourceFileSystem, record.SourcePath,
+                    record.DestinationFileSystem, record.DestinationPath).ConfigureAwait(true))
             {
                 return await ConflictAsync(L10n.T(title),
                     L10n.Format("复制后的项目已被修改或删除：{0}", record.DestinationPath)).ConfigureAwait(true);
@@ -927,12 +930,12 @@ public sealed class UndoService
     {
         try
         {
+            if (snapshot is null)
+                return false;
+
             var current = await fileSystem.GetEntryAsync(path).ConfigureAwait(false);
             if (current is null)
                 return false;
-
-            if (snapshot is null)
-                return true;
 
             if (current.IsDirectory != snapshot.IsDirectory)
                 return false;
@@ -947,10 +950,9 @@ public sealed class UndoService
                     return false;
             }
 
-            if (fileSystem.IsLocal &&
-                snapshot.Modified is { } expected &&
+            if (snapshot.Modified is { } expected &&
                 current.Modified is { } actual &&
-                Math.Abs((actual - expected).TotalSeconds) > 2)
+                Math.Abs((actual - expected).TotalSeconds) > 0.001)
             {
                 return false;
             }
@@ -961,6 +963,63 @@ public sealed class UndoService
         {
             return false;
         }
+    }
+
+    private static async Task<bool> DirectoryMatchesAsync(IFileSystem sourceFileSystem, string sourcePath,
+        IFileSystem destinationFileSystem, string destinationPath)
+    {
+        try
+        {
+            var source = await ReadTreeAsync(sourceFileSystem, sourcePath).ConfigureAwait(false);
+            var destination = await ReadTreeAsync(destinationFileSystem, destinationPath).ConfigureAwait(false);
+            if (source is null || destination is null || source.Count != destination.Count)
+                return false;
+            foreach (var (relative, sourceEntry) in source)
+            {
+                if (!destination.TryGetValue(relative, out var destinationEntry) ||
+                    destinationEntry.IsDirectory != sourceEntry.IsDirectory)
+                {
+                    return false;
+                }
+
+                if (sourceEntry.IsDirectory)
+                    continue;
+                if (destinationEntry.Size != sourceEntry.Size)
+                    return false;
+                if (sourceEntry.Modified is { } sourceModified &&
+                    destinationEntry.Modified is { } destinationModified &&
+                    sourceModified != destinationModified)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static async Task<Dictionary<string, FileEntry>?> ReadTreeAsync(IFileSystem fileSystem, string root)
+    {
+        var result = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+        var pending = new Stack<(string Path, string Prefix)>();
+        pending.Push((root, string.Empty));
+        while (pending.Count > 0)
+        {
+            var (path, prefix) = pending.Pop();
+            var children = await fileSystem.ListAsync(path).ConfigureAwait(false);
+            foreach (var child in children)
+            {
+                var relative = prefix.Length == 0 ? child.Name : prefix + "/" + child.Name;
+                if (!result.TryAdd(relative, child))
+                    return null;
+                if (child.IsDirectory && !child.IsSymlink)
+                    pending.Push((child.Path, relative));
+            }
+        }
+        return result;
     }
 
     private async Task<bool> EnsureFreeAsync(IFileSystem fileSystem, string path, string title)
