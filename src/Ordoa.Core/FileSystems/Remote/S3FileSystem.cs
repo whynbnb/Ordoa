@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Ordoa.Core.Abstractions;
 using Ordoa.Core.Localization;
 using Ordoa.Core.Models;
+using Ordoa.Core.Services;
 using Ordoa.Core.Util;
 
 namespace Ordoa.Core.FileSystems.Remote;
@@ -547,7 +548,7 @@ public sealed class S3FileSystem : FileSystemBase
         private readonly string _path;
         private readonly CancellationToken _cancellationToken;
         private readonly FileStream _inner;
-        private bool _uploaded;
+        private Task? _completionTask;
         private bool _disposed;
 
         public S3UploadStream(S3FileSystem owner, string key, string path, CancellationToken cancellationToken)
@@ -579,42 +580,50 @@ public sealed class S3FileSystem : FileSystemBase
             if (disposing && !_disposed)
             {
                 _disposed = true;
-                try
-                {
-                    _inner.Dispose();
-                    if (!_uploaded)
-                    {
-                        _uploaded = true;
-                        _owner.UploadFileAsync(_key, _path, _cancellationToken).GetAwaiter().GetResult();
-                    }
-                }
-                finally
-                {
-                    TryDelete();
-                }
+                // Stream.Dispose is synchronous; never block a caller (often a UI
+                // thread) on network I/O. DisposeAsync still awaits this same
+                // completion task and surfaces upload errors.
+                _ = ObserveCompletionAsync();
             }
             base.Dispose(disposing);
         }
 
         public override async ValueTask DisposeAsync()
         {
-            if (_disposed)
-                return;
             _disposed = true;
+            await StartCompletionAsync().ConfigureAwait(false);
+            await base.DisposeAsync().ConfigureAwait(false);
+        }
+
+        private Task StartCompletionAsync()
+        {
+            lock (this)
+                return _completionTask ??= CompleteAsync();
+        }
+
+        private async Task ObserveCompletionAsync()
+        {
+            try
+            {
+                await StartCompletionAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("S3 同步关闭时后台上传失败", ex);
+            }
+        }
+
+        private async Task CompleteAsync()
+        {
             try
             {
                 await _inner.DisposeAsync().ConfigureAwait(false);
-                if (!_uploaded)
-                {
-                    _uploaded = true;
-                    await _owner.UploadFileAsync(_key, _path, _cancellationToken).ConfigureAwait(false);
-                }
+                await _owner.UploadFileAsync(_key, _path, _cancellationToken).ConfigureAwait(false);
             }
             finally
             {
                 TryDelete();
             }
-            await base.DisposeAsync().ConfigureAwait(false);
         }
 
         private void TryDelete()

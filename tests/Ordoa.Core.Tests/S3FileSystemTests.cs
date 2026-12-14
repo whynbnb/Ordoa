@@ -47,6 +47,36 @@ public sealed class S3FileSystemTests
         Assert.Contains("bucket/new-folder/", server.Keys);
     }
 
+    [Fact]
+    public async Task SyncDisposeUploadsWithoutBlockingDeferredCompletion()
+    {
+        using var server = new FakeS3Server();
+        var profile = new ConnectionProfile
+        {
+            Name = "sync",
+            Protocol = RemoteProtocol.S3,
+            Host = server.Endpoint,
+            S3Bucket = "bucket",
+            S3Region = "us-east-1",
+            Username = "access",
+            S3UsePathStyle = true,
+            Secure = false,
+            InitialPath = "/",
+        };
+
+        await using var s3 = await S3FileSystem.ConnectAsync(profile, "secret");
+        var stream = await s3.OpenWriteAsync("/upload.txt", overwrite: true);
+        await stream.WriteAsync(Encoding.UTF8.GetBytes("sync-upload"));
+        stream.Dispose();
+
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (!server.Keys.Contains("bucket/upload.txt") && DateTime.UtcNow < deadline)
+            await Task.Delay(25);
+
+        Assert.Contains("bucket/upload.txt", server.Keys);
+        Assert.Equal("sync-upload", server.LastUploadBody);
+    }
+
     private sealed class FakeS3Server : IDisposable
     {
         private readonly HttpListener _listener = new();
