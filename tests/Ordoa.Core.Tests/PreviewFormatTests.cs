@@ -78,6 +78,28 @@ public sealed class PreviewFormatTests
     }
 
     [Fact]
+    public void CsvParser_BoundsWideRowsButReportsAllColumns()
+    {
+        var header = string.Join(',', Enumerable.Range(1, 100).Select(index => $"c{index}"));
+        var row = string.Join(',', Enumerable.Range(1, 100).Select(index => $"v{index}"));
+        var table = CsvPreviewParser.Parse(header + "\n" + row + "\n", "csv");
+
+        Assert.Equal(100, table.TotalColumns);
+        Assert.Equal(64, table.Headers.Count);
+        Assert.Equal(64, table.Rows[0].Count);
+    }
+
+    [Fact]
+    public void CsvParser_ReportsTotalRowsBeyondPreviewLimit()
+    {
+        var lines = Enumerable.Range(0, 300).Select(index => $"row-{index},value-{index}");
+        var table = CsvPreviewParser.Parse(string.Join('\n', lines), "csv");
+
+        Assert.Equal(300, table.TotalRows);
+        Assert.Equal(200, table.Rows.Count);
+    }
+
+    [Fact]
     public void SyntaxHighlighter_PreservesTextAndFindsTokens()
     {
         var code = SyntaxHighlighter.Highlight("public int Value = 42; // note", "cs");

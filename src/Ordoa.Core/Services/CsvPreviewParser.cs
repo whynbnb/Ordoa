@@ -14,9 +14,10 @@ public static class CsvPreviewParser
         var delimiter = extension.Equals("tsv", StringComparison.OrdinalIgnoreCase)
             ? '\t'
             : DetectDelimiter(text);
-        var rows = ReadRows(text, delimiter);
-        var totalRows = rows.Count;
-        var totalColumns = rows.Count == 0 ? 0 : rows.Max(row => row.Count);
+        var parsed = ReadRows(text, delimiter);
+        var rows = parsed.Rows;
+        var totalRows = parsed.TotalRows;
+        var totalColumns = parsed.TotalColumns;
         var hasHeader = rows.Count > 1 && LooksLikeHeader(rows[0], rows[1]);
         var headers = hasHeader
             ? rows[0].Take(MaxColumns).Select((value, index) =>
@@ -84,12 +85,30 @@ public static class CsvPreviewParser
         return count;
     }
 
-    private static List<List<string>> ReadRows(string text, char delimiter)
+    private sealed record ReadResult(List<List<string>> Rows, int TotalRows, int TotalColumns);
+
+    private static ReadResult ReadRows(string text, char delimiter)
     {
         var rows = new List<List<string>>();
         var row = new List<string>();
         var cell = new StringBuilder();
         var inQuotes = false;
+        var totalRows = 0;
+        var totalColumns = 0;
+        var rowColumns = 0;
+
+        void CommitRow(bool allowBlank)
+        {
+            var singleEmptyCell = row.Count == 1 && row[0].Length == 0;
+            if (rowColumns == 0 || (!allowBlank && singleEmptyCell))
+                return;
+
+            if (rowColumns > totalColumns)
+                totalColumns = rowColumns;
+            totalRows++;
+            if (rows.Count < MaxRows + 1)
+                rows.Add(row);
+        }
 
         for (var i = 0; i < text.Length; i++)
         {
@@ -123,13 +142,10 @@ public static class CsvPreviewParser
 
             if (character == delimiter)
             {
-                row.Add(TrimCell(cell.ToString()));
+                if (row.Count < MaxColumns)
+                    row.Add(TrimCell(cell.ToString()));
                 cell.Clear();
-                if (row.Count >= MaxColumns)
-                {
-                    // Keep consuming the row so the parser stays in sync, but
-                    // do not grow memory for very wide files.
-                }
+                rowColumns++;
                 continue;
             }
 
@@ -137,13 +153,13 @@ public static class CsvPreviewParser
             {
                 if (character == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
                     i++;
-                row.Add(TrimCell(cell.ToString()));
+                if (row.Count < MaxColumns)
+                    row.Add(TrimCell(cell.ToString()));
                 cell.Clear();
-                if (row.Count > 0 && !(row.Count == 1 && row[0].Length == 0))
-                    rows.Add(row);
+                rowColumns++;
+                CommitRow(allowBlank: false);
                 row = [];
-                if (rows.Count >= MaxRows + 1)
-                    break;
+                rowColumns = 0;
                 continue;
             }
 
@@ -152,12 +168,14 @@ public static class CsvPreviewParser
 
         if (cell.Length > 0 || row.Count > 0)
         {
-            row.Add(TrimCell(cell.ToString()));
+            if (row.Count < MaxColumns)
+                row.Add(TrimCell(cell.ToString()));
+            rowColumns++;
             if (row.Count > 0)
-                rows.Add(row);
+                CommitRow(allowBlank: true);
         }
 
-        return rows;
+        return new ReadResult(rows, totalRows, totalColumns);
     }
 
     private static void AppendCell(StringBuilder cell, char character)
