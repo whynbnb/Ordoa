@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -30,6 +31,10 @@ public partial class MainWindow : Window
     {
         WindowAppearance.Apply(this, guardInitialKeys: false);
         InitializeComponent();
+        // Linux and Windows use the transparent icon; macOS keeps the padded
+        // white rounded-square artwork for its window and dock icon.
+        if (OperatingSystem.IsMacOS())
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Ordoa/Assets/ordoa-macos.png")));
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
         Closing += OnClosing;
