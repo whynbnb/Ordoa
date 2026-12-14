@@ -33,12 +33,16 @@ public static class AwsSignatureV4
             request.Headers.TryAddWithoutValidation("x-amz-security-token", sessionToken);
         }
 
-        var headers = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        var headers = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var header in request.Headers)
         {
-            ["host"] = host,
-            ["x-amz-content-sha256"] = payloadHash,
-            ["x-amz-date"] = amzDate,
-        };
+            var name = header.Key.ToLowerInvariant();
+            if (name is "host" || name.StartsWith("x-amz-", StringComparison.Ordinal))
+                headers[name] = string.Join(",", header.Value);
+        }
+        headers["host"] = host;
+        headers["x-amz-content-sha256"] = payloadHash;
+        headers["x-amz-date"] = amzDate;
         if (!string.IsNullOrEmpty(sessionToken))
             headers["x-amz-security-token"] = sessionToken;
 
