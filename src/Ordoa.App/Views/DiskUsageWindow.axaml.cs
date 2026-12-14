@@ -12,21 +12,27 @@ public partial class DiskUsageWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is DiskUsageDialogViewModel vm)
                 await vm.StartAsync();
-        };
+        });
         Closed += (_, _) => (DataContext as DiskUsageDialogViewModel)?.Dispose();
     }
 
-    private async void OnUpClick(object? sender, RoutedEventArgs e)
+    private void OnUpClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnUpClickAsync(sender, e));
+
+    private async Task OnUpClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DiskUsageDialogViewModel vm)
             await vm.GoUpAsync();
     }
 
-    private async void OnRescanClick(object? sender, RoutedEventArgs e)
+    private void OnRescanClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRescanClickAsync(sender, e));
+
+    private async Task OnRescanClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DiskUsageDialogViewModel vm)
             await vm.RescanAsync();
@@ -35,19 +41,28 @@ public partial class DiskUsageWindow : Window
     private void OnStopClick(object? sender, RoutedEventArgs e)
         => (DataContext as DiskUsageDialogViewModel)?.Cancel();
 
-    private async void OnEntryActivated(object? sender, TreemapEntryEventArgs e)
+    private void OnEntryActivated(object? sender, TreemapEntryEventArgs e)
+        => UiAsync.Run(() => OnEntryActivatedAsync(sender, e));
+
+    private async Task OnEntryActivatedAsync(object? sender, TreemapEntryEventArgs e)
     {
         if (DataContext is DiskUsageDialogViewModel vm)
             await vm.OpenEntryAsync(e.Entry);
     }
 
-    private async void OnItemDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnItemDoubleTapped(object? sender, TappedEventArgs e)
+        => UiAsync.Run(() => OnItemDoubleTappedAsync(sender, e));
+
+    private async Task OnItemDoubleTappedAsync(object? sender, TappedEventArgs e)
     {
         if (DataContext is DiskUsageDialogViewModel vm)
             await vm.OpenSelectedAsync();
     }
 
-    private async void OnOpenSelectedClick(object? sender, RoutedEventArgs e)
+    private void OnOpenSelectedClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnOpenSelectedClickAsync(sender, e));
+
+    private async Task OnOpenSelectedClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DiskUsageDialogViewModel vm)
             await vm.OpenSelectedAsync();

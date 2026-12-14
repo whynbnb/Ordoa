@@ -223,7 +223,10 @@ public partial class MainWindow : Window
         }, DispatcherPriority.Background);
     }
 
-    private async void OnOpened(object? sender, EventArgs e)
+    private void OnOpened(object? sender, EventArgs e)
+        => UiAsync.Run(() => OnOpenedAsync(sender, e));
+
+    private async Task OnOpenedAsync(object? sender, EventArgs e)
     {
         if (_viewModel is null)
             return;
@@ -374,7 +377,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnTabPointerMoved(object? sender, PointerEventArgs e)
+    private void OnTabPointerMoved(object? sender, PointerEventArgs e)
+        => UiAsync.Run(() => OnTabPointerMovedAsync(sender, e));
+
+    private async Task OnTabPointerMovedAsync(object? sender, PointerEventArgs e)
     {
         if (_viewModel is null || _dragTab is null || _dragTabBorder is null)
             return;
@@ -456,7 +462,10 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private async void OnTabStripDrop(object? sender, DragEventArgs e)
+    private void OnTabStripDrop(object? sender, DragEventArgs e)
+        => UiAsync.Run(() => OnTabStripDropAsync(sender, e));
+
+    private async Task OnTabStripDropAsync(object? sender, DragEventArgs e)
     {
         if (_viewModel is null)
             return;
@@ -511,7 +520,10 @@ public partial class MainWindow : Window
             _viewModel.DismissToast(toast);
     }
 
-    private async void OnToolbarCommandClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void OnToolbarCommandClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => UiAsync.Run(() => OnToolbarCommandClickAsync(sender, e));
+
+    private async Task OnToolbarCommandClickAsync(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is Control { Tag: string id } && DataContext is MainViewModel vm)
             await vm.RunToolbarCommandAsync(id);
@@ -533,7 +545,10 @@ public partial class MainWindow : Window
 
     private void OnExitClick(object? sender, RoutedEventArgs e) => Close();
 
-    private async void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+        => UiAsync.Run(() => OnWindowKeyDownAsync(sender, e));
+
+    private async Task OnWindowKeyDownAsync(object? sender, KeyEventArgs e)
     {
         if (_viewModel is null)
             return;

@@ -12,11 +12,11 @@ public partial class FileCompareWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is FileCompareDialogViewModel vm)
                 await vm.LoadAsync();
-        };
+        });
         Closed += (_, _) => (DataContext as FileCompareDialogViewModel)?.Dispose();
     }
 

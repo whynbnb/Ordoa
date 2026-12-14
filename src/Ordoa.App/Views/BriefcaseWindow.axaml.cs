@@ -21,13 +21,19 @@ public partial class BriefcaseWindow : Window
             vm.StartCreate();
     }
 
-    private async void OnBrowseBriefcaseClick(object? sender, RoutedEventArgs e)
+    private void OnBrowseBriefcaseClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnBrowseBriefcaseClickAsync(sender, e));
+
+    private async Task OnBrowseBriefcaseClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.BrowseCreateBriefcaseAsync();
     }
 
-    private async void OnBrowseWorkspaceClick(object? sender, RoutedEventArgs e)
+    private void OnBrowseWorkspaceClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnBrowseWorkspaceClickAsync(sender, e));
+
+    private async Task OnBrowseWorkspaceClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.BrowseCreateWorkspaceAsync();
@@ -45,13 +51,19 @@ public partial class BriefcaseWindow : Window
             vm.UseCurrentPaneForWorkspace();
     }
 
-    private async void OnCreateClick(object? sender, RoutedEventArgs e)
+    private void OnCreateClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnCreateClickAsync(sender, e));
+
+    private async Task OnCreateClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.CreateOrBindAsync(bindExisting: false);
     }
 
-    private async void OnBindExistingClick(object? sender, RoutedEventArgs e)
+    private void OnBindExistingClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnBindExistingClickAsync(sender, e));
+
+    private async Task OnBindExistingClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.CreateOrBindAsync(bindExisting: true);
@@ -63,25 +75,37 @@ public partial class BriefcaseWindow : Window
             vm.CancelCreate();
     }
 
-    private async void OnSaveExclusionsClick(object? sender, RoutedEventArgs e)
+    private void OnSaveExclusionsClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnSaveExclusionsClickAsync(sender, e));
+
+    private async Task OnSaveExclusionsClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.SaveExclusionsAsync();
     }
 
-    private async void OnRescanClick(object? sender, RoutedEventArgs e)
+    private void OnRescanClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRescanClickAsync(sender, e));
+
+    private async Task OnRescanClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.RescanAsync();
     }
 
-    private async void OnSyncClick(object? sender, RoutedEventArgs e)
+    private void OnSyncClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnSyncClickAsync(sender, e));
+
+    private async Task OnSyncClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.SyncAsync();
     }
 
-    private async void OnRemoveClick(object? sender, RoutedEventArgs e)
+    private void OnRemoveClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRemoveClickAsync(sender, e));
+
+    private async Task OnRemoveClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is BriefcaseDialogViewModel vm)
             await vm.RemoveBindingAsync();

@@ -14,7 +14,10 @@ public partial class BatchPermissionsWindow : Window
         Closed += (_, _) => (DataContext as BatchPermissionsDialogViewModel)?.Dispose();
     }
 
-    private async void OnApplyClick(object? sender, RoutedEventArgs e)
+    private void OnApplyClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnApplyClickAsync(sender, e));
+
+    private async Task OnApplyClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not BatchPermissionsDialogViewModel vm)
             return;

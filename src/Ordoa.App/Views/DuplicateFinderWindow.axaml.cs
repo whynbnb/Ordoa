@@ -12,15 +12,18 @@ public partial class DuplicateFinderWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is DuplicateFinderDialogViewModel vm)
                 await vm.StartAsync();
-        };
+        });
         Closed += (_, _) => (DataContext as DuplicateFinderDialogViewModel)?.Dispose();
     }
 
-    private async void OnScanClick(object? sender, RoutedEventArgs e)
+    private void OnScanClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnScanClickAsync(sender, e));
+
+    private async Task OnScanClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DuplicateFinderDialogViewModel vm)
             await vm.RescanAsync();
@@ -47,7 +50,10 @@ public partial class DuplicateFinderWindow : Window
             group.ClearSelection();
     }
 
-    private async void OnDeleteClick(object? sender, RoutedEventArgs e)
+    private void OnDeleteClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnDeleteClickAsync(sender, e));
+
+    private async Task OnDeleteClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DuplicateFinderDialogViewModel vm)
             await vm.DeleteSelectedAsync();

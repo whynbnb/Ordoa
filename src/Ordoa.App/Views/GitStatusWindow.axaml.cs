@@ -12,15 +12,18 @@ public partial class GitStatusWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is GitStatusDialogViewModel vm)
                 await vm.StartAsync();
-        };
+        });
         Closed += (_, _) => (DataContext as GitStatusDialogViewModel)?.Dispose();
     }
 
-    private async void OnRefreshClick(object? sender, RoutedEventArgs e)
+    private void OnRefreshClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRefreshClickAsync(sender, e));
+
+    private async Task OnRefreshClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is GitStatusDialogViewModel vm)
             await vm.RefreshAsync();

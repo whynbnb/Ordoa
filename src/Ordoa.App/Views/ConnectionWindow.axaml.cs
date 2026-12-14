@@ -16,7 +16,7 @@ public partial class ConnectionWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is ConnectionDialogViewModel viewModel)
                 await viewModel.LoadJumpSecretsAsync();
@@ -24,7 +24,7 @@ public partial class ConnectionWindow : Window
                 NameBox?.Focus();
             else
                 HostBox.Focus();
-        };
+        });
         Closed += (_, _) =>
         {
             var cts = Interlocked.Exchange(ref _testCts, null);
@@ -35,7 +35,10 @@ public partial class ConnectionWindow : Window
         };
     }
 
-    private async void OnDiscoverClick(object? sender, RoutedEventArgs e)
+    private void OnDiscoverClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnDiscoverClickAsync(sender, e));
+
+    private async Task OnDiscoverClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ConnectionDialogViewModel viewModel || App.Services is not { } services)
             return;
@@ -78,7 +81,10 @@ public partial class ConnectionWindow : Window
             vm.SetSshAuth(method);
     }
 
-    private async void OnBrowsePrivateKeyClick(object? sender, RoutedEventArgs e)
+    private void OnBrowsePrivateKeyClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnBrowsePrivateKeyClickAsync(sender, e));
+
+    private async Task OnBrowsePrivateKeyClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ConnectionDialogViewModel vm)
             return;
@@ -102,7 +108,10 @@ public partial class ConnectionWindow : Window
         PasswordBox.PasswordChar = PasswordBox.PasswordChar == '\0' ? '●' : '\0';
     }
 
-    private async void OnTestClick(object? sender, RoutedEventArgs e)
+    private void OnTestClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnTestClickAsync(sender, e));
+
+    private async Task OnTestClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ConnectionDialogViewModel vm)
             return;

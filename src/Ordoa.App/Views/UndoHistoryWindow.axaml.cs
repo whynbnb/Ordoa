@@ -15,13 +15,19 @@ public partial class UndoHistoryWindow : Window
         Closed += (_, _) => (DataContext as UndoHistoryDialogViewModel)?.Dispose();
     }
 
-    private async void OnUndoClick(object? sender, RoutedEventArgs e)
+    private void OnUndoClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnUndoClickAsync(sender, e));
+
+    private async Task OnUndoClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is UndoHistoryDialogViewModel vm)
             await vm.UndoCommand.ExecuteAsync(null);
     }
 
-    private async void OnRedoClick(object? sender, RoutedEventArgs e)
+    private void OnRedoClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRedoClickAsync(sender, e));
+
+    private async Task OnRedoClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is UndoHistoryDialogViewModel vm)
             await vm.RedoCommand.ExecuteAsync(null);

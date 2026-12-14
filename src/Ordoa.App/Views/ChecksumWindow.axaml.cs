@@ -11,11 +11,11 @@ public partial class ChecksumWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is ChecksumDialogViewModel vm)
                 await vm.StartAsync();
-        };
+        });
         Closed += (_, _) => (DataContext as ChecksumDialogViewModel)?.Dispose();
     }
 

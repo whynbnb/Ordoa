@@ -125,7 +125,10 @@ public partial class SidebarView : UserControl
             window.HandleTitleBarPointerPressed(sender, e);
     }
 
-    private async void OnSectionHeaderClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void OnSectionHeaderClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => UiAsync.Run(() => OnSectionHeaderClickAsync(sender, e));
+
+    private async Task OnSectionHeaderClickAsync(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: SidebarSectionViewModel section } ||
             section.HeaderAction is null)
@@ -141,7 +144,10 @@ public partial class SidebarView : UserControl
         }
     }
 
-    private async void OnEntryClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void OnEntryClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => UiAsync.Run(() => OnEntryClickAsync(sender, e));
+
+    private async Task OnEntryClickAsync(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (sender is Button { DataContext: SidebarEntryViewModel entry } && ViewModel is { } vm)
             await vm.ActivateSidebarEntryAsync(entry);
@@ -434,7 +440,10 @@ public partial class SidebarView : UserControl
         _dropClearTimer.Start();
     }
 
-    private async void OnEntryDrop(object? sender, DragEventArgs e)
+    private void OnEntryDrop(object? sender, DragEventArgs e)
+        => UiAsync.Run(() => OnEntryDropAsync(sender, e));
+
+    private async Task OnEntryDropAsync(object? sender, DragEventArgs e)
     {
         if (sender is not Button { DataContext: SidebarEntryViewModel entry } || ViewModel is not { } vm)
             return;
@@ -543,13 +552,19 @@ public partial class SidebarView : UserControl
         return item;
     }
 
-    private async void OnSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void OnSettingsClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => UiAsync.Run(() => OnSettingsClickAsync(sender, e));
+
+    private async Task OnSettingsClickAsync(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (ViewModel is { } vm)
             await vm.ShowSettingsAsync();
     }
 
-    private async void OnAboutClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    private void OnAboutClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => UiAsync.Run(() => OnAboutClickAsync(sender, e));
+
+    private async Task OnAboutClickAsync(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (ViewModel is { } vm)
             await vm.Services.Dialogs.ShowAboutAsync();

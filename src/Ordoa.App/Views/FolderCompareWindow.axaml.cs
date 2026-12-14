@@ -11,33 +11,45 @@ public partial class FolderCompareWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is FolderCompareDialogViewModel vm)
                 await vm.ScanAsync();
-        };
+        });
         Closed += (_, _) => (DataContext as FolderCompareDialogViewModel)?.Dispose();
     }
 
-    private async void OnRescanClick(object? sender, RoutedEventArgs e)
+    private void OnRescanClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRescanClickAsync(sender, e));
+
+    private async Task OnRescanClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is FolderCompareDialogViewModel vm)
             await vm.ScanAsync();
     }
 
-    private async void OnSyncRightClick(object? sender, RoutedEventArgs e)
+    private void OnSyncRightClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnSyncRightClickAsync(sender, e));
+
+    private async Task OnSyncRightClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is FolderCompareDialogViewModel vm)
             await vm.SyncAsync(toRight: true);
     }
 
-    private async void OnSyncLeftClick(object? sender, RoutedEventArgs e)
+    private void OnSyncLeftClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnSyncLeftClickAsync(sender, e));
+
+    private async Task OnSyncLeftClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is FolderCompareDialogViewModel vm)
             await vm.SyncAsync(toRight: false);
     }
 
-    private async void OnRowCopyRightClick(object? sender, RoutedEventArgs e)
+    private void OnRowCopyRightClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRowCopyRightClickAsync(sender, e));
+
+    private async Task OnRowCopyRightClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is FolderCompareDialogViewModel vm &&
             sender is Button { DataContext: FolderCompareRowViewModel row })
@@ -46,7 +58,10 @@ public partial class FolderCompareWindow : Window
         }
     }
 
-    private async void OnRowCopyLeftClick(object? sender, RoutedEventArgs e)
+    private void OnRowCopyLeftClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRowCopyLeftClickAsync(sender, e));
+
+    private async Task OnRowCopyLeftClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is FolderCompareDialogViewModel vm &&
             sender is Button { DataContext: FolderCompareRowViewModel row })

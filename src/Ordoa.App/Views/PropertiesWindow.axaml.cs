@@ -11,11 +11,11 @@ public partial class PropertiesWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is PropertiesDialogViewModel vm)
                 await vm.LoadMetadataAsync();
-        };
+        });
         Closed += (_, _) => (DataContext as PropertiesDialogViewModel)?.Dispose();
     }
 
@@ -34,13 +34,19 @@ public partial class PropertiesWindow : Window
         }
     }
 
-    private async void OnSaveAttributesClick(object? sender, RoutedEventArgs e)
+    private void OnSaveAttributesClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnSaveAttributesClickAsync(sender, e));
+
+    private async Task OnSaveAttributesClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is PropertiesDialogViewModel vm)
             await vm.SaveAttributesAsync();
     }
 
-    private async void OnApplyAclClick(object? sender, RoutedEventArgs e)
+    private void OnApplyAclClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnApplyAclClickAsync(sender, e));
+
+    private async Task OnApplyAclClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is PropertiesDialogViewModel vm)
             await vm.ApplyAclAsync();

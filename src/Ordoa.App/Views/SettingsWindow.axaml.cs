@@ -18,7 +18,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
-        Opened += async (_, _) =>
+        Opened += (_, _) => UiAsync.Run(async () =>
         {
             if (DataContext is not SettingsDialogViewModel vm || App.Services is not { } services)
                 return;
@@ -33,7 +33,7 @@ public partial class SettingsWindow : Window
             vm.RefreshSearchIndexStatus();
             vm.RefreshPlatformIntegrationStatus();
             vm.PropertyChanged += OnVolumeSettingsChanged;
-        };
+        });
         Closed += (_, _) =>
         {
             if (DataContext is SettingsDialogViewModel vm)
@@ -92,13 +92,19 @@ public partial class SettingsWindow : Window
             vm.SetWindowButtonMode(mode);
     }
 
-    private async void OnApplyPlatformIntegrationClick(object? sender, RoutedEventArgs e)
+    private void OnApplyPlatformIntegrationClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnApplyPlatformIntegrationClickAsync(sender, e));
+
+    private async Task OnApplyPlatformIntegrationClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsDialogViewModel vm)
             await vm.ApplyPlatformIntegrationAsync();
     }
 
-    private async void OnOpenFullDiskAccessClick(object? sender, RoutedEventArgs e)
+    private void OnOpenFullDiskAccessClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnOpenFullDiskAccessClickAsync(sender, e));
+
+    private async Task OnOpenFullDiskAccessClickAsync(object? sender, RoutedEventArgs e)
     {
         if (App.Services is { } services)
         {
@@ -107,13 +113,19 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private async void OnRequestFinderAutomationClick(object? sender, RoutedEventArgs e)
+    private void OnRequestFinderAutomationClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRequestFinderAutomationClickAsync(sender, e));
+
+    private async Task OnRequestFinderAutomationClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsDialogViewModel vm && App.Services is { } services)
             await vm.RequestFinderAutomationAsync(services.Trash);
     }
 
-    private async void OnOpenAutomationSettingsClick(object? sender, RoutedEventArgs e)
+    private void OnOpenAutomationSettingsClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnOpenAutomationSettingsClickAsync(sender, e));
+
+    private async Task OnOpenAutomationSettingsClickAsync(object? sender, RoutedEventArgs e)
     {
         if (App.Services is { } services)
         {
@@ -128,13 +140,19 @@ public partial class SettingsWindow : Window
             vm.RefreshMacPermissions();
     }
 
-    private async void OnOpenRecycleBinClick(object? sender, RoutedEventArgs e)
+    private void OnOpenRecycleBinClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnOpenRecycleBinClickAsync(sender, e));
+
+    private async Task OnOpenRecycleBinClickAsync(object? sender, RoutedEventArgs e)
     {
         if (App.Services is { } services)
             await services.Shell.OpenWindowsRecycleBinAsync();
     }
 
-    private async void OnOpenWindowsSecurityClick(object? sender, RoutedEventArgs e)
+    private void OnOpenWindowsSecurityClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnOpenWindowsSecurityClickAsync(sender, e));
+
+    private async Task OnOpenWindowsSecurityClickAsync(object? sender, RoutedEventArgs e)
     {
         if (App.Services is { } services)
             await services.Shell.OpenAsync("windowsdefender://ransomwareprotection/");
@@ -170,13 +188,19 @@ public partial class SettingsWindow : Window
             vm.SetSearchIndexMode(mode);
     }
 
-    private async void OnAddIndexRootClick(object? sender, RoutedEventArgs e)
+    private void OnAddIndexRootClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnAddIndexRootClickAsync(sender, e));
+
+    private async Task OnAddIndexRootClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsDialogViewModel vm && App.Services is { } services)
             await vm.AddSearchIndexRootAsync(services.Dialogs);
     }
 
-    private async void OnRebuildIndexClick(object? sender, RoutedEventArgs e)
+    private void OnRebuildIndexClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRebuildIndexClickAsync(sender, e));
+
+    private async Task OnRebuildIndexClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsDialogViewModel vm)
             await vm.RebuildSearchIndexAsync();
@@ -224,7 +248,10 @@ public partial class SettingsWindow : Window
             vm.RemoveCustomPath(path);
     }
 
-    private async void OnRegisterFileManagerClick(object? sender, RoutedEventArgs e)
+    private void OnRegisterFileManagerClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnRegisterFileManagerClickAsync(sender, e));
+
+    private async Task OnRegisterFileManagerClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsDialogViewModel vm || App.Services is not { } services)
             return;
@@ -271,7 +298,10 @@ public partial class SettingsWindow : Window
         vm.ReloadConnections();
     }
 
-    private async void OnDeleteConnectionClick(object? sender, RoutedEventArgs e)
+    private void OnDeleteConnectionClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnDeleteConnectionClickAsync(sender, e));
+
+    private async Task OnDeleteConnectionClickAsync(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string id } || DataContext is not SettingsDialogViewModel vm ||
             App.Services is not { } services)
@@ -326,7 +356,10 @@ public partial class SettingsWindow : Window
             vm.ReloadTerminals();
     }
 
-    private async void OnBrowseTerminalClick(object? sender, RoutedEventArgs e)
+    private void OnBrowseTerminalClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnBrowseTerminalClickAsync(sender, e));
+
+    private async Task OnBrowseTerminalClickAsync(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsDialogViewModel vm)
             return;

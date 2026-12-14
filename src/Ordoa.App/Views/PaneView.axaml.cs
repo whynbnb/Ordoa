@@ -862,7 +862,10 @@ public partial class PaneView : UserControl
         _dropClearTimer.Start();
     }
 
-    private async void OnFileDrop(object? sender, DragEventArgs e)
+    private void OnFileDrop(object? sender, DragEventArgs e)
+        => UiAsync.Run(() => OnFileDropAsync(sender, e));
+
+    private async Task OnFileDropAsync(object? sender, DragEventArgs e)
     {
         if (_pane is null)
             return;
@@ -919,7 +922,10 @@ public partial class PaneView : UserControl
             _pane.UpdateSelection(list.SelectedItems?.OfType<FileItemViewModel>() ?? []);
     }
 
-    private async void OnListDoubleTapped(object? sender, TappedEventArgs e)
+    private void OnListDoubleTapped(object? sender, TappedEventArgs e)
+        => UiAsync.Run(() => OnListDoubleTappedAsync(sender, e));
+
+    private async Task OnListDoubleTappedAsync(object? sender, TappedEventArgs e)
     {
         if (_pane is null)
             return;
@@ -1125,7 +1131,10 @@ public partial class PaneView : UserControl
         _pane.SortByCommand.Execute(column);
     }
 
-    private async void OnBreadcrumbClick(object? sender, RoutedEventArgs e)
+    private void OnBreadcrumbClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnBreadcrumbClickAsync(sender, e));
+
+    private async Task OnBreadcrumbClickAsync(object? sender, RoutedEventArgs e)
     {
         if (_pane is null || sender is not Button { DataContext: BreadcrumbItem item })
             return;
@@ -1140,7 +1149,10 @@ public partial class PaneView : UserControl
     private void OnEditPathClick(object? sender, RoutedEventArgs e) => _pane?.BeginEditLocation();
     private void OnCompactBreadcrumbClick(object? sender, RoutedEventArgs e) => _pane?.BeginEditLocation();
 
-    private async void OnLocationKeyDown(object? sender, KeyEventArgs e)
+    private void OnLocationKeyDown(object? sender, KeyEventArgs e)
+        => UiAsync.Run(() => OnLocationKeyDownAsync(sender, e));
+
+    private async Task OnLocationKeyDownAsync(object? sender, KeyEventArgs e)
     {
         if (_pane is null)
             return;
@@ -1156,13 +1168,19 @@ public partial class PaneView : UserControl
         }
     }
 
-    private async void OnLocationLostFocus(object? sender, RoutedEventArgs e)
+    private void OnLocationLostFocus(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnLocationLostFocusAsync(sender, e));
+
+    private async Task OnLocationLostFocusAsync(object? sender, RoutedEventArgs e)
     {
         if (_pane is { IsEditingLocation: true })
             await _pane.CommitLocationAsync();
     }
 
-    private async void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+        => UiAsync.Run(() => OnSearchKeyDownAsync(sender, e));
+
+    private async Task OnSearchKeyDownAsync(object? sender, KeyEventArgs e)
     {
         if (_pane is null)
             return;
@@ -1183,13 +1201,19 @@ public partial class PaneView : UserControl
 
     private void OnExitSearchClick(object? sender, RoutedEventArgs e) => _pane?.ExitSearch();
 
-    private async void OnToggleSearchScopeClick(object? sender, RoutedEventArgs e)
+    private void OnToggleSearchScopeClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnToggleSearchScopeClickAsync(sender, e));
+
+    private async Task OnToggleSearchScopeClickAsync(object? sender, RoutedEventArgs e)
     {
         if (_pane is not null)
             await _pane.ToggleSearchScopeAsync();
     }
 
-    private async void OnSaveSearchClick(object? sender, RoutedEventArgs e)
+    private void OnSaveSearchClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnSaveSearchClickAsync(sender, e));
+
+    private async Task OnSaveSearchClickAsync(object? sender, RoutedEventArgs e)
     {
         if (_pane is not null)
         {
@@ -1198,7 +1222,10 @@ public partial class PaneView : UserControl
         }
     }
 
-    private async void OnHistorySearchClick(object? sender, RoutedEventArgs e)
+    private void OnHistorySearchClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnHistorySearchClickAsync(sender, e));
+
+    private async Task OnHistorySearchClickAsync(object? sender, RoutedEventArgs e)
     {
         if (_pane is null || sender is not Control { Tag: string query } || string.IsNullOrWhiteSpace(query))
             return;
@@ -1245,7 +1272,10 @@ public partial class PaneView : UserControl
     private void OnToggleTreeClick(object? sender, RoutedEventArgs e) => _pane?.ToggleTreeCommand.Execute(null);
     private void OnToggleMillerClick(object? sender, RoutedEventArgs e) => _pane?.ToggleMillerCommand.Execute(null);
 
-    private async void OnMillerPointerPressed(object? sender, PointerPressedEventArgs e)
+    private void OnMillerPointerPressed(object? sender, PointerPressedEventArgs e)
+        => UiAsync.Run(() => OnMillerPointerPressedAsync(sender, e));
+
+    private async Task OnMillerPointerPressedAsync(object? sender, PointerPressedEventArgs e)
     {
         if (_pane is null || sender is not ListBox { DataContext: MillerColumnViewModel column } list)
             return;
@@ -1254,7 +1284,10 @@ public partial class PaneView : UserControl
             await _pane.SetMillerSelectionAsync(column, item);
     }
 
-    private async void OnMillerSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnMillerSelectionChanged(object? sender, SelectionChangedEventArgs e)
+        => UiAsync.Run(() => OnMillerSelectionChangedAsync(sender, e));
+
+    private async Task OnMillerSelectionChangedAsync(object? sender, SelectionChangedEventArgs e)
     {
         if (_pane is null || sender is not ListBox { DataContext: MillerColumnViewModel column } list)
             return;
@@ -1262,7 +1295,10 @@ public partial class PaneView : UserControl
         ScrollMillerToEnd();
     }
 
-    private async void OnMillerKeyDown(object? sender, KeyEventArgs e)
+    private void OnMillerKeyDown(object? sender, KeyEventArgs e)
+        => UiAsync.Run(() => OnMillerKeyDownAsync(sender, e));
+
+    private async Task OnMillerKeyDownAsync(object? sender, KeyEventArgs e)
     {
         if (_pane is null || e.Key != Key.Enter || sender is not ListBox list ||
             list.SelectedItem is not FileItemViewModel item)
@@ -1277,7 +1313,10 @@ public partial class PaneView : UserControl
             await _pane.OpenEntryAsync(item);
     }
 
-    private async void OnMillerDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    private void OnMillerDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+        => UiAsync.Run(() => OnMillerDoubleTappedAsync(sender, e));
+
+    private async Task OnMillerDoubleTappedAsync(object? sender, Avalonia.Input.TappedEventArgs e)
     {
         if (_pane is null || sender is not ListBox list || list.SelectedItem is not FileItemViewModel item ||
             item.IsDirectory && !item.IsApplicationBundle)
@@ -1285,7 +1324,10 @@ public partial class PaneView : UserControl
         await _pane.OpenEntryAsync(item);
     }
 
-    private async void OnMillerContextRequested(object? sender, ContextRequestedEventArgs e)
+    private void OnMillerContextRequested(object? sender, ContextRequestedEventArgs e)
+        => UiAsync.Run(() => OnMillerContextRequestedAsync(sender, e));
+
+    private async Task OnMillerContextRequestedAsync(object? sender, ContextRequestedEventArgs e)
     {
         if (_pane is null || sender is not ListBox { DataContext: MillerColumnViewModel column } list)
             return;
@@ -1302,7 +1344,10 @@ public partial class PaneView : UserControl
         }, DispatcherPriority.Background);
     }
 
-    private async void OnTreeExpanderClick(object? sender, RoutedEventArgs e)
+    private void OnTreeExpanderClick(object? sender, RoutedEventArgs e)
+        => UiAsync.Run(() => OnTreeExpanderClickAsync(sender, e));
+
+    private async Task OnTreeExpanderClickAsync(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
         if (_pane is not null && sender is Control { DataContext: FileItemViewModel item })
