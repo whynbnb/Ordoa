@@ -1525,9 +1525,12 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
                     Name = profile.Name,
                     Detail = profile.Executable,
                     IsHerdr = false,
-                    IsDefault = existing?.IsDefault ?? preference?.IsDefault ?? false,
-                    ShowInContextMenu = existing?.ShowInContextMenu ??
-                                        preference?.ShowInContextMenu ?? true,
+                    IsDefault = resetToDefaults
+                        ? preference?.IsDefault ?? false
+                        : existing?.IsDefault ?? preference?.IsDefault ?? false,
+                    ShowInContextMenu = resetToDefaults
+                        ? preference?.ShowInContextMenu ?? true
+                        : existing?.ShowInContextMenu ?? preference?.ShowInContextMenu ?? true,
                 });
             }
 
@@ -1542,8 +1545,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
                     Detail = herdr.Executable,
                     IsHerdr = true,
                     IsDefault = false,
-                    ShowInContextMenu = existing?.ShowInContextMenu ??
-                                        preference?.ShowInContextMenu ?? false,
+                    ShowInContextMenu = resetToDefaults
+                        ? preference?.ShowInContextMenu ?? false
+                        : existing?.ShowInContextMenu ?? preference?.ShowInContextMenu ?? false,
                 });
             }
         }
