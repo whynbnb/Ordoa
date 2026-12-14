@@ -125,22 +125,40 @@ public static class ArchiveEditService
                             entry.FullName.Replace('\\', '/').Trim('/').StartsWith(oldName + "/",
                                 StringComparison.Ordinal))
             .ToList();
+        var matchedSet = matches.ToHashSet();
+        var planned = new List<(ZipArchiveEntry Entry, string TargetName, bool IsDirectory)>();
         foreach (var entry in matches)
         {
             var suffix = entry.FullName.Replace('\\', '/').Trim('/')[oldName.Length..];
             var targetName = newName + suffix;
-            if (string.IsNullOrEmpty(entry.Name))
+            var isDirectory = string.IsNullOrEmpty(entry.Name);
+            var comparisonName = targetName.Trim('/');
+            if (archive.Entries.Any(existing => !matchedSet.Contains(existing) &&
+                    string.Equals(existing.FullName.Replace('\\', '/').Trim('/'), comparisonName,
+                        StringComparison.Ordinal)))
             {
+                throw new IOException(L10n.T("目标文件已存在"));
+            }
+            planned.Add((entry, targetName, isDirectory));
+        }
+
+        foreach (var (entry, targetName, isDirectory) in planned)
+        {
+            if (isDirectory)
+            {
+                var replacement = archive.CreateEntry(targetName.Trim('/') + "/");
+                replacement.LastWriteTime = entry.LastWriteTime;
                 entry.Delete();
                 continue;
             }
 
-            var source = entry.Open();
-            var replacement = archive.CreateEntry(targetName);
-            replacement.LastWriteTime = entry.LastWriteTime;
-            using (var output = replacement.Open())
+            using (var source = entry.Open())
+            {
+                var fileReplacement = archive.CreateEntry(targetName);
+                fileReplacement.LastWriteTime = entry.LastWriteTime;
+                using var output = fileReplacement.Open();
                 source.CopyTo(output);
-            source.Dispose();
+            }
             entry.Delete();
         }
     }
