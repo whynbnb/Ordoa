@@ -245,9 +245,10 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
         return container;
     }
 
-    private void Recycle(int index)
+    private void Recycle(int index, bool force = false)
     {
-        if (!_realized.TryGetValue(index, out var container) || container.IsKeyboardFocusWithin)
+        if (!_realized.TryGetValue(index, out var container) ||
+            (!force && container.IsKeyboardFocusWithin))
             return;
         _realized.Remove(index);
         ItemContainerGenerator?.ClearItemContainer(container);
@@ -257,6 +258,6 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
     private void ClearRealized()
     {
         foreach (var index in _realized.Keys.ToList())
-            Recycle(index);
+            Recycle(index, force: true);
     }
 }
