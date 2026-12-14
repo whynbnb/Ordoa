@@ -534,20 +534,24 @@ public sealed partial class ChecksumDialogViewModel : ObservableObject, IDisposa
         _started = true;
         var version = _runVersion;
         var cts = _cts;
+        var token = cts.Token;
         IsRunning = true;
         try
         {
             for (var i = 0; i < _sources.Count; i++)
             {
-                cts.Token.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 var source = _sources[i];
                 var row = Rows[i];
                 Status = L10n.Format("正在计算 {0} · {1} / {2}", AlgorithmName, i + 1, _sources.Count);
                 try
                 {
                     var progress = new Progress<double>(value => row.Progress = value);
-                    row.Hash = await ChecksumService.ComputeAsync(source.FileSystem, source.Path, Algorithm,
-                        source.Entry.Size, progress, cts.Token).ConfigureAwait(true);
+                    var hash = await ChecksumService.ComputeAsync(source.FileSystem, source.Path, Algorithm,
+                        source.Entry.Size, progress, token).ConfigureAwait(true);
+                    if (version != _runVersion || token.IsCancellationRequested)
+                        throw new OperationCanceledException(token);
+                    row.Hash = hash;
                     row.IsDone = true;
                     if (row.HasExpectedHash)
                     {
@@ -562,13 +566,17 @@ public sealed partial class ChecksumDialogViewModel : ObservableObject, IDisposa
                 }
                 catch (Exception ex)
                 {
+                    if (version != _runVersion || token.IsCancellationRequested)
+                        throw new OperationCanceledException(token);
                     row.Error = ex.Message;
                     row.IsDone = true;
                     Core.Services.Log.Warn($"校验和计算失败: {source.Path}", ex);
                 }
             }
 
-            Status = cts.Token.IsCancellationRequested ? L10n.T("已取消") : L10n.T("计算完成");
+            if (version != _runVersion)
+                return;
+            Status = token.IsCancellationRequested ? L10n.T("已取消") : L10n.T("计算完成");
             OnPropertyChanged(nameof(HasResults));
         }
         catch (OperationCanceledException)
@@ -622,8 +630,14 @@ public sealed partial class ChecksumDialogViewModel : ObservableObject, IDisposa
         var matched = 0;
         foreach (var row in Rows)
         {
-            if (!expected.TryGetValue(row.Name, out var hash))
+            var hash = FindExpectedHash(expected, row);
+            if (hash is null)
+            {
+                row.ExpectedHash = string.Empty;
+                row.IsVerified = false;
+                row.VerificationStatus = null;
                 continue;
+            }
 
             row.ExpectedHash = hash;
             matched++;
@@ -644,9 +658,9 @@ public sealed partial class ChecksumDialogViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(HasResults));
     }
 
-    private static Dictionary<string, string> ParseChecksumFile(string text)
+    private static List<(string Name, string Hash)> ParseChecksumFile(string text)
     {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<(string Name, string Hash)>();
         foreach (var raw in text.Split('\n'))
         {
             var line = raw.Trim();
@@ -659,10 +673,10 @@ public sealed partial class ChecksumDialogViewModel : ObservableObject, IDisposa
             {
                 var hash = line[..space].Trim();
                 var name = line[(space + 1)..].Trim().TrimStart('*');
-                name = name.Replace('\\', '/');
+                name = name.Replace('\\', '/').TrimStart('.', '/');
                 if (hash.Length is 32 or 40 or 64 or 128 && name.Length > 0)
                 {
-                    result[Path.GetFileName(name)] = hash;
+                    result.Add((name, hash));
                     continue;
                 }
             }
@@ -673,14 +687,37 @@ public sealed partial class ChecksumDialogViewModel : ObservableObject, IDisposa
             var equals = line.LastIndexOf('=');
             if (open >= 0 && close > open && equals > close)
             {
-                var name = line[(open + 1)..close].Trim().Replace('\\', '/');
+                var name = line[(open + 1)..close].Trim().Replace('\\', '/').TrimStart('.', '/');
                 var hash = line[(equals + 1)..].Trim();
                 if (hash.Length is 32 or 40 or 64 or 128 && name.Length > 0)
-                    result[Path.GetFileName(name)] = hash;
+                    result.Add((name, hash));
             }
         }
 
         return result;
+    }
+
+    private static string? FindExpectedHash(IReadOnlyList<(string Name, string Hash)> expected,
+        ChecksumRowViewModel row)
+    {
+        var rowPath = row.Path.Replace('\\', '/').TrimStart('.', '/');
+        var pathMatches = expected
+            .Where(entry => string.Equals(entry.Name, rowPath, StringComparison.OrdinalIgnoreCase) ||
+                            rowPath.EndsWith("/" + entry.Name, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(entry => entry.Name.Length)
+            .ToList();
+        if (pathMatches.Count > 0)
+        {
+            var best = pathMatches[0];
+            if (pathMatches.Count(match => string.Equals(match.Name, best.Name, StringComparison.OrdinalIgnoreCase)) == 1)
+                return best.Hash;
+        }
+
+        var nameMatches = expected
+            .Where(entry => string.Equals(Path.GetFileName(entry.Name), row.Name,
+                StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return nameMatches.Count == 1 ? nameMatches[0].Hash : null;
     }
 
     [RelayCommand]
