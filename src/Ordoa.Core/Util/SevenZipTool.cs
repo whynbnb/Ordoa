@@ -207,7 +207,7 @@ public static class SevenZipTool
         start.ArgumentList.Add("x");
         start.ArgumentList.Add("-y");
         start.ArgumentList.Add("-bd");
-        start.ArgumentList.Add("-p");
+        start.ArgumentList.Add(PasswordArgument(password));
         start.ArgumentList.Add("-o" + destination);
         start.ArgumentList.Add("--");
         start.ArgumentList.Add(archivePath);
