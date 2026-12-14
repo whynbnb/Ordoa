@@ -125,6 +125,40 @@ public sealed class LocalFileSystem : FileSystemBase
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Enumerates a directory without silently skipping inaccessible entries.
+    /// Used by synchronization code that must abort instead of treating
+    /// unreadable paths as deleted.
+    /// </summary>
+    public Task<IReadOnlyList<FileEntry>> ListStrictAsync(string path, CancellationToken cancellationToken = default)
+    {
+        path = NormalizePath(path);
+        return Task.Run<IReadOnlyList<FileEntry>>(() =>
+        {
+            var directory = new DirectoryInfo(path);
+            if (!directory.Exists)
+                throw new DirectoryNotFoundException(L10n.Format("目录不存在: {0}", path));
+
+            var options = new EnumerationOptions
+            {
+                IgnoreInaccessible = false,
+                AttributesToSkip = 0,
+                RecurseSubdirectories = false,
+                ReturnSpecialDirectories = false,
+                MatchType = MatchType.Simple,
+            };
+
+            var result = new List<FileEntry>();
+            foreach (var info in directory.EnumerateFileSystemInfos("*", options))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                result.Add(BuildEntry(info));
+            }
+
+            return result;
+        }, cancellationToken);
+    }
+
     public override Task<FileEntry?> GetEntryAsync(string path, CancellationToken cancellationToken = default)
     {
         path = NormalizePath(path);

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Ordoa.Core.Abstractions;
+using Ordoa.Core.FileSystems;
 using Ordoa.Core.Localization;
 using Ordoa.Core.Models;
 using Ordoa.Core.Util;
@@ -713,7 +714,9 @@ public sealed class BriefcaseService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var (directory, prefix) = stack.Pop();
-            var children = await fileSystem.ListAsync(directory, cancellationToken).ConfigureAwait(false);
+            var children = fileSystem is LocalFileSystem local
+                ? await local.ListStrictAsync(directory, cancellationToken).ConfigureAwait(false)
+                : await fileSystem.ListAsync(directory, cancellationToken).ConfigureAwait(false);
             foreach (var child in children.OrderBy(entry => entry.Name, StringComparer.Ordinal))
             {
                 cancellationToken.ThrowIfCancellationRequested();

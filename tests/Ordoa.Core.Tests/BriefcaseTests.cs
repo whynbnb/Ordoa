@@ -529,6 +529,34 @@ public sealed class BriefcaseSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task UnreadableDirectory_AbortsPlanningInsteadOfDeleting()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        await CreateConfigAsync();
+        var secret = Path.Combine(_workspace, "secret");
+        Directory.CreateDirectory(secret);
+        var file = Path.Combine(secret, "keep.txt");
+        await File.WriteAllTextAsync(file, "precious");
+        var baseline = await SyncAsync([]);
+        Assert.Contains("secret/keep.txt", baseline.Keys);
+
+        File.SetUnixFileMode(secret, UnixFileMode.None);
+        try
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => PlanAsync(baseline));
+            Assert.True(File.Exists(Path.Combine(_briefcase, "secret", "keep.txt")));
+        }
+        finally
+        {
+            File.SetUnixFileMode(secret,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Assert.True(File.Exists(file));
+    }
+
+    [Fact]
     public async Task FileDirectoryPathCollision_IsRejectedBeforeApplying()
     {
         await CreateConfigAsync();
