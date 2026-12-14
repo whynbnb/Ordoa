@@ -75,12 +75,24 @@ public static class ArchiveService
             if (items.Count == 0)
                 throw new InvalidOperationException(L10n.T("没有可压缩的文件"));
 
-            if (kind == ArchiveKind.Zip)
-                CreateZip(items, destinationArchive, progress, cancellationToken);
-            else if (kind is ArchiveKind.TarZstd or ArchiveKind.TarXz)
-                CreateCompressedTar(items, destinationArchive, kind, progress, cancellationToken);
-            else
-                CreateTar(items, destinationArchive, kind == ArchiveKind.TarGz, progress, cancellationToken);
+            var existed = File.Exists(destinationArchive);
+            try
+            {
+                if (kind == ArchiveKind.Zip)
+                    CreateZip(items, destinationArchive, progress, cancellationToken);
+                else if (kind is ArchiveKind.TarZstd or ArchiveKind.TarXz)
+                    CreateCompressedTar(items, destinationArchive, kind, progress, cancellationToken);
+                else
+                    CreateTar(items, destinationArchive, kind == ArchiveKind.TarGz, progress, cancellationToken);
+            }
+            catch
+            {
+                if (!existed)
+                {
+                    try { File.Delete(destinationArchive); } catch { /* best effort */ }
+                }
+                throw;
+            }
         }, cancellationToken);
     }
 
@@ -91,7 +103,19 @@ public static class ArchiveService
         {
             if (!SevenZipTool.IsAvailable)
                 throw new NotSupportedException(L10n.T("需要安装 7z 命令行工具才能创建 7z 压缩包"));
-            SevenZipTool.Create(destinationArchive, paths, level, splitMb, cancellationToken, password);
+            var existed = File.Exists(destinationArchive);
+            try
+            {
+                SevenZipTool.Create(destinationArchive, paths, level, splitMb, cancellationToken, password);
+            }
+            catch
+            {
+                if (!existed)
+                {
+                    try { File.Delete(destinationArchive); } catch { /* best effort */ }
+                }
+                throw;
+            }
         }, cancellationToken);
     }
 
@@ -234,7 +258,7 @@ public static class ArchiveService
             }
 
             var entry = archive.CreateEntry(item.EntryName, CompressionLevel.Optimal);
-            entry.LastWriteTime = item.Modified;
+            entry.LastWriteTime = ClampZipTime(item.Modified);
             using var source = new FileStream(item.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite,
                 128 * 1024, FileOptions.SequentialScan);
             using var target = entry.Open();
@@ -244,6 +268,16 @@ public static class ArchiveService
                 progress?.Report(new ArchiveProgress(index + 1, items.Count, doneBytes, totalBytes, item.EntryName));
             }, cancellationToken);
         }
+    }
+
+    private static DateTimeOffset ClampZipTime(DateTimeOffset value)
+    {
+        var local = value.ToLocalTime();
+        if (local.Year < 1980)
+            return new DateTimeOffset(new DateTime(1980, 1, 2, 0, 0, 0, DateTimeKind.Local));
+        if (local.Year > 2107)
+            return new DateTimeOffset(new DateTime(2107, 12, 30, 0, 0, 0, DateTimeKind.Local));
+        return value;
     }
 
     private static void CreateTar(List<ArchiveItem> items, string destination, bool gzip,

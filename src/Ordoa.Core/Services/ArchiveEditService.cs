@@ -199,7 +199,12 @@ public static class ArchiveEditService
             var existing = archive.GetEntry(entryName);
             existing?.Delete();
             var entry = archive.CreateEntry(entryName);
-            entry.LastWriteTime = File.GetLastWriteTime(localPath);
+            var lastWrite = File.GetLastWriteTime(localPath);
+            var min = new DateTime(1980, 1, 2, 0, 0, 0, DateTimeKind.Local);
+            var max = new DateTime(2107, 12, 30, 0, 0, 0, DateTimeKind.Local);
+            if (lastWrite < min) lastWrite = min;
+            else if (lastWrite > max) lastWrite = max;
+            entry.LastWriteTime = new DateTimeOffset(lastWrite);
             using var source = new FileStream(localPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var output = entry.Open();
             source.CopyTo(output);
