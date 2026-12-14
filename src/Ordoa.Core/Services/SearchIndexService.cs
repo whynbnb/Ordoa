@@ -65,6 +65,8 @@ public sealed class SearchIndexService : IDisposable
     private const string BloomFileName = "bloom.bin";
 
     private readonly object _sync = new();
+    private readonly object _watchSync = new();
+    private readonly SemaphoreSlim _indexGate = new(1, 1);
     private readonly Dictionary<string, DeltaEntry> _delta = new(StringComparer.Ordinal);
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly string _directory;
@@ -91,34 +93,56 @@ public sealed class SearchIndexService : IDisposable
     public async Task<bool> EnsureReadyAsync(SearchIndexConfig config,
         IProgress<SearchIndexProgress>? progress = null, CancellationToken cancellationToken = default)
     {
-        _config = config;
-        _preparedExcludes = PrepareExcludes(config);
-        StopWatching();
-        if (config.Roots.Count == 0)
+        await _indexGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            IsReady = false;
+            _config = config;
+            _preparedExcludes = PrepareExcludes(config);
             StopWatching();
-            StatusText = L10n.T("没有配置索引目录");
+            if (config.Roots.Count == 0)
+            {
+                IsReady = false;
+                StopWatching();
+                StatusText = L10n.T("没有配置索引目录");
+                Changed?.Invoke();
+                return false;
+            }
+
+            if (!TryLoadMetadata(config, out var metadata))
+            {
+                await BuildCoreAsync(config, progress, cancellationToken).ConfigureAwait(false);
+                return IsReady;
+            }
+
+            EntryCount = metadata.Count;
+            LoadDelta();
+            IsReady = true;
+            StatusText = L10n.Format("索引已就绪：{0} 项", EntryCount);
+            StartWatching(config);
             Changed?.Invoke();
-            return false;
+            return true;
         }
-
-        if (!TryLoadMetadata(config, out var metadata))
+        finally
         {
-            await BuildAsync(config, progress, cancellationToken).ConfigureAwait(false);
-            return IsReady;
+            _indexGate.Release();
         }
-
-        EntryCount = metadata.Count;
-        LoadDelta();
-        IsReady = true;
-        StatusText = L10n.Format("索引已就绪：{0} 项", EntryCount);
-        StartWatching(config);
-        Changed?.Invoke();
-        return true;
     }
 
     public async Task BuildAsync(SearchIndexConfig config,
+        IProgress<SearchIndexProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        await _indexGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await BuildCoreAsync(config, progress, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _indexGate.Release();
+        }
+    }
+
+    private async Task BuildCoreAsync(SearchIndexConfig config,
         IProgress<SearchIndexProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         if (IsBuilding)
@@ -552,44 +576,53 @@ public sealed class SearchIndexService : IDisposable
 
     private void StartWatching(SearchIndexConfig config)
     {
-        StopWatching();
-        if (_disposed)
-            return;
-
-        foreach (var root in config.NormalizedRoots)
+        lock (_watchSync)
         {
-            if (!System.IO.Directory.Exists(root))
-                continue;
+            StopWatchingCore();
+            if (_disposed)
+                return;
 
-            try
+            foreach (var root in config.NormalizedRoots)
             {
-                var watcher = new FileSystemWatcher(root)
+                if (!System.IO.Directory.Exists(root))
+                    continue;
+
+                try
                 {
-                    IncludeSubdirectories = true,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
-                                   NotifyFilters.LastWrite | NotifyFilters.Size,
-                    InternalBufferSize = 64 * 1024,
-                };
-                watcher.Created += (_, e) => ApplyChange(e.FullPath);
-                watcher.Changed += (_, e) => ApplyChange(e.FullPath);
-                watcher.Deleted += (_, e) => ApplyDelete(e.FullPath);
-                watcher.Renamed += (_, e) =>
+                    var watcher = new FileSystemWatcher(root)
+                    {
+                        IncludeSubdirectories = true,
+                        NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
+                                       NotifyFilters.LastWrite | NotifyFilters.Size,
+                        InternalBufferSize = 64 * 1024,
+                    };
+                    watcher.Created += (_, e) => ApplyChange(e.FullPath);
+                    watcher.Changed += (_, e) => ApplyChange(e.FullPath);
+                    watcher.Deleted += (_, e) => ApplyDelete(e.FullPath);
+                    watcher.Renamed += (_, e) =>
+                    {
+                        ApplyDelete(e.OldFullPath);
+                        ApplyChange(e.FullPath);
+                    };
+                    watcher.Error += (_, _) => MarkNeedsRebuild();
+                    watcher.EnableRaisingEvents = true;
+                    _watchers.Add(watcher);
+                }
+                catch (Exception ex)
                 {
-                    ApplyDelete(e.OldFullPath);
-                    ApplyChange(e.FullPath);
-                };
-                watcher.Error += (_, _) => MarkNeedsRebuild();
-                watcher.EnableRaisingEvents = true;
-                _watchers.Add(watcher);
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"无法监听索引目录: {root}", ex);
+                    Log.Warn($"无法监听索引目录: {root}", ex);
+                }
             }
         }
     }
 
     private void StopWatching()
+    {
+        lock (_watchSync)
+            StopWatchingCore();
+    }
+
+    private void StopWatchingCore()
     {
         foreach (var watcher in _watchers)
         {
