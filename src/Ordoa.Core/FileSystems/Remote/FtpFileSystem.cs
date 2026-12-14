@@ -140,8 +140,6 @@ public sealed class FtpFileSystem : FileSystemBase
             var exists = await _client.FileExists(path, cancellationToken).ConfigureAwait(false);
             if (!overwrite && exists)
                 throw new IOException(L10n.T("目标文件已存在"));
-            if (overwrite && exists)
-                await _client.DeleteFile(path, cancellationToken).ConfigureAwait(false);
 
             return (Stream)await _client.OpenWrite(path, FtpDataType.Binary, true, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
