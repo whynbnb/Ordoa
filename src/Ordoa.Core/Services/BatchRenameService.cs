@@ -483,15 +483,54 @@ public static class BatchRenameExecutor
             }
         }
 
-        var renamed = 0;
+        var completedMoves = new List<(string From, string To, PreparedOperation Operation)>();
         var completed = new List<BatchRenameOperation>();
+
+        async Task<bool> RollbackAllAsync()
+        {
+            var success = true;
+            for (var i = completedMoves.Count - 1; i >= 0; i--)
+            {
+                var move = completedMoves[i];
+                try
+                {
+                    await fileSystem.MoveAsync(move.To, move.From, CancellationToken.None).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(FormatError(move.Operation.Row, ex));
+                    success = false;
+                }
+            }
+            completedMoves.Clear();
+            completed.Clear();
+
+            foreach (var operation in operations.Where(o => o.Stage))
+            {
+                try
+                {
+                    if (await fileSystem.ExistsAsync(operation.Temp, CancellationToken.None).ConfigureAwait(false))
+                    {
+                        await fileSystem.MoveAsync(operation.Temp, operation.Source, CancellationToken.None)
+                            .ConfigureAwait(false);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(FormatError(operation.Row, ex) + $" ({operation.Temp})");
+                    success = false;
+                }
+            }
+
+            return success;
+        }
 
         foreach (var operation in operations.Where(o => !o.Stage))
         {
             try
             {
                 await fileSystem.MoveAsync(operation.Source, operation.Target, cancellationToken).ConfigureAwait(false);
-                renamed++;
+                completedMoves.Add((operation.Source, operation.Target, operation));
                 completed.Add(new BatchRenameOperation(operation.Row.Entry, operation.Row.NewName));
             }
             catch (Exception ex)
@@ -517,43 +556,25 @@ public static class BatchRenameExecutor
             if (occupied)
             {
                 errors.Add(FormatError(operation.Row, L10n.T("同名项目已存在")));
-
-                try
-                {
-                    await fileSystem.MoveAsync(operation.Temp, operation.Source, CancellationToken.None)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception restore)
-                {
-                    errors.Add(FormatError(operation.Row, restore) + $" ({operation.Temp})");
-                }
-
-                continue;
+                await RollbackAllAsync().ConfigureAwait(false);
+                return new BatchRenameExecutionResult(0, operations.Count, errors);
             }
 
             try
             {
                 await fileSystem.MoveAsync(operation.Temp, operation.Target, cancellationToken).ConfigureAwait(false);
-                renamed++;
+                completedMoves.Add((operation.Temp, operation.Target, operation));
                 completed.Add(new BatchRenameOperation(operation.Row.Entry, operation.Row.NewName));
             }
             catch (Exception ex)
             {
                 errors.Add(FormatError(operation.Row, ex));
-
-                try
-                {
-                    await fileSystem.MoveAsync(operation.Temp, operation.Source, CancellationToken.None)
-                        .ConfigureAwait(false);
-                }
-                catch (Exception restore)
-                {
-                    errors.Add(FormatError(operation.Row, restore) + $" ({operation.Temp})");
-                }
+                await RollbackAllAsync().ConfigureAwait(false);
+                return new BatchRenameExecutionResult(0, operations.Count, errors);
             }
         }
 
-        return new BatchRenameExecutionResult(renamed, operations.Count - renamed, errors)
+        return new BatchRenameExecutionResult(completed.Count, operations.Count - completed.Count, errors)
         {
             Completed = completed,
         };
