@@ -285,8 +285,24 @@
   <Style Selector="Button.quickaction:disabled /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
+  <!-- Avalonia's MenuItem switches to :selected immediately on pointer enter,
+       while :pointerover can update a frame apart. Style both states with the
+       same brush so sweeping the pointer across items never flashes a second
+       theme color. -->
   <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:pointerover /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:disabled /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="Transparent"/>
   </Style>
   <!-- The quick action row must not highlight as a whole; only the hovered
        icon button should get a background. -->
@@ -297,6 +313,9 @@
     <Setter Property="Background" Value="Transparent"/>
   </Style>
   <Style Selector="MenuItem.quickactions:focus /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="MenuItem.quickactions:pressed /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="Transparent"/>
   </Style>
   <Style Selector="MenuItem.quickactions:pointerover /template/ ContentPresenter">
