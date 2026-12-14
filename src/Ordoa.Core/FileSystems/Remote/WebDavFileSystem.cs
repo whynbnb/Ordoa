@@ -161,17 +161,22 @@ public sealed class WebDavFileSystem : FileSystemBase
 
     public override async Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken = default)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, BuildUri(NormalizePath(path)));
+        using var request = new HttpRequestMessage(HttpMethod.Get, BuildUri(NormalizePath(path)));
         var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
             .ConfigureAwait(false);
-        if (response.StatusCode is HttpStatusCode.NotFound)
+        try
+        {
+            if (response.StatusCode is HttpStatusCode.NotFound)
+                throw new FileNotFoundException(L10n.T("远程文件不存在"), path);
+            EnsureSuccess(response);
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            return new HttpResponseStream(stream, response);
+        }
+        catch
         {
             response.Dispose();
-            throw new FileNotFoundException(L10n.T("远程文件不存在"), path);
+            throw;
         }
-        EnsureSuccess(response);
-        var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        return new HttpResponseStream(stream, response);
     }
 
     public override async Task<Stream> OpenWriteAsync(string path, bool overwrite, long? expectedLength = null,

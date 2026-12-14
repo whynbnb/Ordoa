@@ -74,6 +74,12 @@ public sealed class WebDavTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MissingReadThrowsFileNotFound()
+    {
+        await Assert.ThrowsAsync<FileNotFoundException>(() => _fs!.OpenReadAsync("/does-not-exist.txt"));
+    }
+
+    [Fact]
     public async Task ReadWriteMkdirCopyMoveDelete()
     {
         Assert.Equal("hello webdav", await ReadTextAsync("/hello world.txt"));
