@@ -200,21 +200,14 @@ public sealed partial class TrashService
         {
             return Task.Run(() =>
             {
-                if (Directory.Exists(trashPath) && new DirectoryInfo(trashPath).LinkTarget is null)
-                    Directory.Delete(trashPath, true);
-                else if (File.Exists(trashPath))
-                    File.Delete(trashPath);
+                DeletePayloadPath(trashPath);
                 DeleteWindowsMetadata(trashPath);
             }, cancellationToken);
         }
 
         return Task.Run(() =>
         {
-            if (Directory.Exists(trashPath) && new DirectoryInfo(trashPath).LinkTarget is null)
-                Directory.Delete(trashPath, true);
-            else if (File.Exists(trashPath))
-                File.Delete(trashPath);
-
+            DeletePayloadPath(trashPath);
             var infoPath = GetInfoPathForTrashFile(trashPath);
             try { File.Delete(infoPath); } catch { /* ignore */ }
         }, cancellationToken);
@@ -239,24 +232,45 @@ public sealed partial class TrashService
                         cancellationToken.ThrowIfCancellationRequested();
                         try
                         {
-                            if (Directory.Exists(path) && new DirectoryInfo(path).LinkTarget is null)
-                                Directory.Delete(path, true);
-                            else
-                                File.Delete(path);
+                            DeletePayloadPath(path);
+                            var infoPath = Path.Combine(location.InfoDirectory,
+                                Path.GetFileName(path) + ".trashinfo");
+                            try { File.Delete(infoPath); } catch { /* ignore */ }
                         }
-                        catch { /* keep emptying */ }
-                    }
-                }
-
-                if (Directory.Exists(location.InfoDirectory))
-                {
-                    foreach (var info in Directory.EnumerateFiles(location.InfoDirectory, "*.trashinfo"))
-                    {
-                        try { File.Delete(info); } catch { /* ignore */ }
+                        catch { /* keep item and its metadata for retry */ }
                     }
                 }
             }
         }, cancellationToken);
+    }
+
+    private static void DeletePayloadPath(string path)
+    {
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return;
+        }
+
+        var isReparse = (attributes & FileAttributes.ReparsePoint) != 0;
+        var isDirectory = (attributes & FileAttributes.Directory) != 0;
+        if (isReparse)
+        {
+            if (OperatingSystem.IsWindows() && isDirectory)
+                Directory.Delete(path, recursive: false);
+            else
+                File.Delete(path);
+            return;
+        }
+
+        if (isDirectory)
+            Directory.Delete(path, recursive: true);
+        else
+            File.Delete(path);
     }
 
     public string GetInfoPathForTrashFile(string trashPath)
