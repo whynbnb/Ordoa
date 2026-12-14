@@ -268,12 +268,16 @@ public sealed class LocalFileSystem : FileSystemBase
         sourcePath = NormalizePath(sourcePath);
         destinationPath = NormalizePath(destinationPath);
 
-        await using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete, 256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        await using var destination = new FileStream(destinationPath, overwrite ? FileMode.Create : FileMode.CreateNew,
-            FileAccess.Write, FileShare.None, 256 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-
-        await CopyStreamAsync(source, destination, progress, cancellationToken).ConfigureAwait(false);
+        await using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read,
+                         FileShare.ReadWrite | FileShare.Delete, 256 * 1024,
+                         FileOptions.Asynchronous | FileOptions.SequentialScan))
+        await using (var destination = new FileStream(destinationPath,
+                         overwrite ? FileMode.Create : FileMode.CreateNew,
+                         FileAccess.Write, FileShare.None, 256 * 1024,
+                         FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            await CopyStreamAsync(source, destination, progress, cancellationToken).ConfigureAwait(false);
+        }
 
         try
         {
