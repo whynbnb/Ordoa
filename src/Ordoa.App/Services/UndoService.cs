@@ -155,17 +155,20 @@ public sealed class UndoService
             catch (Exception ex)
             {
                 Log.Error("撤销操作失败", ex);
+                await RefreshAsync().ConfigureAwait(true);
                 await _services.Dialogs.ShowErrorAsync(L10n.T("无法撤销"), ex.Message).ConfigureAwait(true);
                 return;
             }
 
-            if (!success)
-                return;
+            if (success)
+            {
+                _undo.RemoveAt(_undo.Count - 1);
+                _redo.Add(entry);
+            }
 
-            _undo.RemoveAt(_undo.Count - 1);
-            _redo.Add(entry);
             await RefreshAsync().ConfigureAwait(true);
-            Notify(L10n.T("已撤销"), entry.Title, false);
+            if (success)
+                Notify(L10n.T("已撤销"), entry.Title, false);
         }
         finally
         {
@@ -192,17 +195,20 @@ public sealed class UndoService
             catch (Exception ex)
             {
                 Log.Error("重做操作失败", ex);
+                await RefreshAsync().ConfigureAwait(true);
                 await _services.Dialogs.ShowErrorAsync(L10n.T("无法重做"), ex.Message).ConfigureAwait(true);
                 return;
             }
 
-            if (!success)
-                return;
+            if (success)
+            {
+                _redo.RemoveAt(_redo.Count - 1);
+                _undo.Add(entry);
+            }
 
-            _redo.RemoveAt(_redo.Count - 1);
-            _undo.Add(entry);
             await RefreshAsync().ConfigureAwait(true);
-            Notify(L10n.T("已重做"), entry.Title, false);
+            if (success)
+                Notify(L10n.T("已重做"), entry.Title, false);
         }
         finally
         {
