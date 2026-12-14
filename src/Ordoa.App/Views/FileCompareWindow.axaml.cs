@@ -17,6 +17,7 @@ public partial class FileCompareWindow : Window
             if (DataContext is FileCompareDialogViewModel vm)
                 await vm.LoadAsync();
         };
+        Closed += (_, _) => (DataContext as FileCompareDialogViewModel)?.Dispose();
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();

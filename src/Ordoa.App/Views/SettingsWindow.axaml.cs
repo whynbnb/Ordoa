@@ -34,6 +34,11 @@ public partial class SettingsWindow : Window
             vm.RefreshPlatformIntegrationStatus();
             vm.PropertyChanged += OnVolumeSettingsChanged;
         };
+        Closed += (_, _) =>
+        {
+            if (DataContext is SettingsDialogViewModel vm)
+                vm.PropertyChanged -= OnVolumeSettingsChanged;
+        };
     }
 
     private void OnVolumeSettingsChanged(object? sender, PropertyChangedEventArgs e)

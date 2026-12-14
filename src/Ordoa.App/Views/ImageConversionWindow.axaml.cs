@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Ordoa.App.Services;
+using Ordoa.App.ViewModels.Dialogs;
 
 namespace Ordoa.App.Views;
 
@@ -11,6 +12,7 @@ public partial class ImageConversionWindow : Window
     {
         InitializeComponent();
         WindowAppearance.Apply(this);
+        Closed += (_, _) => (DataContext as ImageConversionDialogViewModel)?.Dispose();
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();

@@ -43,9 +43,10 @@ public sealed class FileCompareRowViewModel
     public IBrush RightBackground { get; }
 }
 
-public sealed partial class FileCompareDialogViewModel : ObservableObject
+public sealed partial class FileCompareDialogViewModel : ObservableObject, IDisposable
 {
     private readonly IFileSystem _fileSystem;
+    private readonly CancellationTokenSource _cts = new();
     private readonly FileEntry _left;
     private readonly FileEntry _right;
 
@@ -82,7 +83,8 @@ public sealed partial class FileCompareDialogViewModel : ObservableObject
         Error = null;
         try
         {
-            var result = await FileCompareService.CompareAsync(_fileSystem, _left, _right).ConfigureAwait(true);
+            var result = await FileCompareService.CompareAsync(_fileSystem, _left, _right, _cts.Token)
+                .ConfigureAwait(true);
             SummaryText = result.Summary;
             IsTextResult = result.Kind == FileCompareKind.Text;
             Rows.Clear();
@@ -91,6 +93,10 @@ public sealed partial class FileCompareDialogViewModel : ObservableObject
                 foreach (var line in result.Lines)
                     Rows.Add(new FileCompareRowViewModel(line));
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // The comparison window was closed; no update is needed.
         }
         catch (Exception ex)
         {
@@ -102,5 +108,11 @@ public sealed partial class FileCompareDialogViewModel : ObservableObject
             IsLoading = false;
             OnPropertyChanged(nameof(HasError));
         }
+    }
+
+    public void Dispose()
+    {
+        try { _cts.Cancel(); } catch { /* ignore */ }
+        _cts.Dispose();
     }
 }

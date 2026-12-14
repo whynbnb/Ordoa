@@ -28,9 +28,10 @@ public sealed partial class ImageConversionRowViewModel : ObservableObject
     private bool _isFailed;
 }
 
-public sealed partial class ImageConversionDialogViewModel : ObservableObject
+public sealed partial class ImageConversionDialogViewModel : ObservableObject, IDisposable
 {
     private readonly IDialogService _dialogs;
+    private readonly CancellationTokenSource _cts = new();
 
     public ImageConversionDialogViewModel(IDialogService dialogs, IReadOnlyList<string> paths,
         string outputDirectory)
@@ -106,9 +107,15 @@ public sealed partial class ImageConversionDialogViewModel : ObservableObject
             _ => ImageTargetFormat.Jpeg,
         };
         var options = new ImageConversionOptions(format, (int)Quality, (int)MaxDimension, Suffix ?? string.Empty);
+        var canceled = false;
 
         for (var i = 0; i < Rows.Count; i++)
         {
+            if (_cts.IsCancellationRequested)
+            {
+                canceled = true;
+                break;
+            }
             var row = Rows[i];
             row.Status = L10n.T("正在转换…");
             row.IsFailed = false;
@@ -116,10 +123,18 @@ public sealed partial class ImageConversionDialogViewModel : ObservableObject
             {
                 var destination = ImageConversionService.BuildOutputPath(row.Path, OutputDirectory, format,
                     Suffix ?? string.Empty);
-                await ImageConversionService.ConvertAsync(row.Path, destination, options).ConfigureAwait(true);
+                await ImageConversionService.ConvertAsync(row.Path, destination, options, _cts.Token)
+                    .ConfigureAwait(true);
                 row.Status = System.IO.Path.GetFileName(destination);
                 row.IsDone = true;
                 succeeded++;
+            }
+            catch (OperationCanceledException)
+            {
+                row.Status = L10n.T("已取消");
+                row.IsFailed = true;
+                canceled = true;
+                break;
             }
             catch (Exception ex)
             {
@@ -130,9 +145,17 @@ public sealed partial class ImageConversionDialogViewModel : ObservableObject
             Progress = (double)(i + 1) / Rows.Count;
         }
 
-        SummaryText = failed == 0
-            ? L10n.Format("已转换 {0} 张图片", succeeded)
-            : L10n.Format("已转换 {0} 张，失败 {1} 张", succeeded, failed);
+        SummaryText = canceled
+            ? L10n.T("已取消")
+            : failed == 0
+                ? L10n.Format("已转换 {0} 张图片", succeeded)
+                : L10n.Format("已转换 {0} 张，失败 {1} 张", succeeded, failed);
         IsRunning = false;
+    }
+
+    public void Dispose()
+    {
+        try { _cts.Cancel(); } catch { /* ignore */ }
+        _cts.Dispose();
     }
 }

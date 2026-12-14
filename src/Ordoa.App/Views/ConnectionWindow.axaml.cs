@@ -27,7 +27,11 @@ public partial class ConnectionWindow : Window
         };
         Closed += (_, _) =>
         {
-            try { _testCts?.Cancel(); } catch { /* ignore */ }
+            var cts = Interlocked.Exchange(ref _testCts, null);
+            if (cts is null)
+                return;
+            try { cts.Cancel(); } catch { /* ignore */ }
+            cts.Dispose();
         };
     }
 
@@ -103,10 +107,23 @@ public partial class ConnectionWindow : Window
         if (DataContext is not ConnectionDialogViewModel vm)
             return;
 
-        _testCts?.Cancel();
-        _testCts?.Dispose();
-        _testCts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        await vm.TestAsync(_testCts.Token);
+        var previous = Interlocked.Exchange(ref _testCts, null);
+        if (previous is not null)
+        {
+            try { previous.Cancel(); } catch { /* ignore */ }
+            previous.Dispose();
+        }
+        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        _testCts = cts;
+        try
+        {
+            await vm.TestAsync(cts.Token);
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _testCts, null, cts);
+            cts.Dispose();
+        }
     }
 
     private void OnSaveClick(object? sender, RoutedEventArgs e)
