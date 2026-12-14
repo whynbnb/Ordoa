@@ -438,14 +438,73 @@ public sealed partial class TrashService
             }
 
             if (Directory.Exists(staged) && new DirectoryInfo(staged).LinkTarget is null)
-                Directory.Move(staged, destination);
+                MoveOrCopyStagedDirectory(staged, destination);
             else
-                File.Move(staged, destination);
+                MoveOrCopyStagedFile(staged, destination);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new IOException(
+                L10n.Format("恢复失败；项目仍保留在 {0}：{1}", staging, ex.Message), ex);
         }
         finally
         {
-            try { Directory.Delete(staging, true); } catch { /* ignore */ }
+            try
+            {
+                if (Directory.Exists(staging) &&
+                    !Directory.EnumerateFileSystemEntries(staging).Any())
+                {
+                    Directory.Delete(staging, true);
+                }
+            }
+            catch { /* never delete a staging folder that still holds the item */ }
         }
+    }
+
+    private static void MoveOrCopyStagedDirectory(string source, string destination)
+    {
+        try
+        {
+            Directory.Move(source, destination);
+            return;
+        }
+        catch (IOException)
+        {
+            // Cross-volume moves fail; copy first and delete only after success.
+        }
+
+        CopyDirectoryRecursive(source, destination);
+        Directory.Delete(source, true);
+    }
+
+    private static void CopyDirectoryRecursive(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var directory in Directory.EnumerateDirectories(source))
+        {
+            var name = Path.GetFileName(directory);
+            CopyDirectoryRecursive(directory, Path.Combine(destination, name));
+        }
+        foreach (var file in Directory.EnumerateFiles(source))
+        {
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: false);
+        }
+    }
+
+    private static void MoveOrCopyStagedFile(string source, string destination)
+    {
+        try
+        {
+            File.Move(source, destination);
+            return;
+        }
+        catch (IOException)
+        {
+            // Cross-volume moves fail; copy first and delete only after success.
+        }
+
+        File.Copy(source, destination, overwrite: false);
+        File.Delete(source);
     }
 
     private async Task DeleteMacPermanentlyAsync(string trashPath, CancellationToken cancellationToken)
