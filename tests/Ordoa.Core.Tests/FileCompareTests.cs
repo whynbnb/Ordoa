@@ -82,6 +82,35 @@ public sealed class FileCompareTests : IDisposable
         Assert.Equal(2, result.FirstDifferenceOffset);
     }
 
+    [Fact]
+    public async Task InvalidUtf8FilesAreNotReportedIdentical()
+    {
+        var left = await WriteBytesAsync("invalid-left.bin", [0xFF]);
+        var right = await WriteBytesAsync("invalid-right.bin", [0xFE]);
+
+        var result = await FileCompareService.CompareAsync(LocalFileSystem.Instance, left, right);
+
+        Assert.False(result.Identical);
+        Assert.NotEqual(FileCompareKind.Identical, result.Kind);
+    }
+
+    [Fact]
+    public async Task LargeDiffAlignsInsertedLine()
+    {
+        var lines = Enumerable.Range(0, 2100).Select(index => $"line-{index}").ToList();
+        var left = await WriteAsync("large-diff-left.txt", string.Join('\n', lines));
+        var rightLines = new List<string> { "inserted" };
+        rightLines.AddRange(lines);
+        var right = await WriteAsync("large-diff-right.txt", string.Join('\n', rightLines));
+
+        var result = await FileCompareService.CompareAsync(LocalFileSystem.Instance, left, right);
+
+        Assert.Equal(FileCompareKind.Text, result.Kind);
+        Assert.Equal(1, result.Added);
+        Assert.Equal(0, result.Removed);
+        Assert.Contains(result.Lines, line => line.Kind == CompareLineKind.Added && line.RightText == "inserted");
+    }
+
     private async Task<Ordoa.Core.Models.FileEntry> WriteAsync(string name, string content)
         => await WriteBytesAsync(name, Encoding.UTF8.GetBytes(content));
 

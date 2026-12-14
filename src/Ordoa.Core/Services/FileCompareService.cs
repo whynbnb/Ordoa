@@ -166,37 +166,7 @@ public static class FileCompareService
         removed = 0;
 
         if ((long)leftLines.Length * rightLines.Length > MaxDiffCells)
-        {
-            // Very large files: compare line by line instead of building a big LCS table.
-            var count = Math.Max(leftLines.Length, rightLines.Length);
-            for (var i = 0; i < count; i++)
-            {
-                var hasLeft = i < leftLines.Length;
-                var hasRight = i < rightLines.Length;
-                if (hasLeft && hasRight && leftLines[i] == rightLines[i])
-                {
-                    result.Add(new CompareLine(i + 1, i + 1, leftLines[i], rightLines[i], CompareLineKind.Same));
-                }
-                else if (hasLeft && hasRight)
-                {
-                    result.Add(new CompareLine(i + 1, i + 1, leftLines[i], rightLines[i],
-                        CompareLineKind.Changed));
-                    added++;
-                    removed++;
-                }
-                else if (hasLeft)
-                {
-                    result.Add(new CompareLine(i + 1, null, leftLines[i], string.Empty, CompareLineKind.Removed));
-                    removed++;
-                }
-                else
-                {
-                    result.Add(new CompareLine(null, i + 1, string.Empty, rightLines[i], CompareLineKind.Added));
-                    added++;
-                }
-            }
-            return result;
-        }
+            return DiffLinesLarge(leftLines, rightLines, out added, out removed);
 
         var n = leftLines.Length;
         var m = rightLines.Length;
@@ -247,6 +217,219 @@ public static class FileCompareService
         }
 
         return result;
+    }
+
+    private static List<CompareLine> DiffLinesLarge(string[] leftLines, string[] rightLines,
+        out int added, out int removed)
+    {
+        added = 0;
+        removed = 0;
+        var result = new List<CompareLine>();
+
+        var prefix = 0;
+        while (prefix < leftLines.Length && prefix < rightLines.Length &&
+               leftLines[prefix] == rightLines[prefix])
+            prefix++;
+        var suffix = 0;
+        while (suffix < leftLines.Length - prefix && suffix < rightLines.Length - prefix &&
+               leftLines[leftLines.Length - 1 - suffix] == rightLines[rightLines.Length - 1 - suffix])
+            suffix++;
+
+        for (var i = 0; i < prefix; i++)
+            result.Add(new CompareLine(i + 1, i + 1, leftLines[i], rightLines[i], CompareLineKind.Same));
+
+        var n = leftLines.Length - prefix - suffix;
+        var m = rightLines.Length - prefix - suffix;
+        var operations = MyersDiff(leftLines.AsSpan(prefix, n), rightLines.AsSpan(prefix, m));
+        if (operations is null)
+        {
+            // Extreme differences: fall back to positional comparison of the middle.
+            var count = Math.Max(n, m);
+            for (var i = 0; i < count; i++)
+            {
+                var hasLeft = i < n;
+                var hasRight = i < m;
+                var leftIndex = prefix + i;
+                var rightIndex = prefix + i;
+                if (hasLeft && hasRight && leftLines[leftIndex] == rightLines[rightIndex])
+                {
+                    result.Add(new CompareLine(leftIndex + 1, rightIndex + 1,
+                        leftLines[leftIndex], rightLines[rightIndex], CompareLineKind.Same));
+                }
+                else if (hasLeft && hasRight)
+                {
+                    result.Add(new CompareLine(leftIndex + 1, rightIndex + 1,
+                        leftLines[leftIndex], rightLines[rightIndex], CompareLineKind.Changed));
+                    added++;
+                    removed++;
+                }
+                else if (hasLeft)
+                {
+                    result.Add(new CompareLine(leftIndex + 1, null, leftLines[leftIndex], string.Empty,
+                        CompareLineKind.Removed));
+                    removed++;
+                }
+                else
+                {
+                    result.Add(new CompareLine(null, rightIndex + 1, string.Empty, rightLines[rightIndex],
+                        CompareLineKind.Added));
+                    added++;
+                }
+            }
+        }
+        else
+        {
+            foreach (var operation in operations)
+            {
+                switch (operation.Kind)
+                {
+                    case DiffOperationKind.Same:
+                        result.Add(new CompareLine(prefix + operation.LeftIndex + 1,
+                            prefix + operation.RightIndex + 1,
+                            leftLines[prefix + operation.LeftIndex],
+                            rightLines[prefix + operation.RightIndex], CompareLineKind.Same));
+                        break;
+                    case DiffOperationKind.Removed:
+                        result.Add(new CompareLine(prefix + operation.LeftIndex + 1, null,
+                            leftLines[prefix + operation.LeftIndex], string.Empty, CompareLineKind.Removed));
+                        removed++;
+                        break;
+                    case DiffOperationKind.Added:
+                        result.Add(new CompareLine(null, prefix + operation.RightIndex + 1,
+                            string.Empty, rightLines[prefix + operation.RightIndex], CompareLineKind.Added));
+                        added++;
+                        break;
+                }
+            }
+        }
+
+        for (var i = 0; i < suffix; i++)
+        {
+            var leftIndex = prefix + n + i;
+            var rightIndex = prefix + m + i;
+            result.Add(new CompareLine(leftIndex + 1, rightIndex + 1,
+                leftLines[leftIndex], rightLines[rightIndex], CompareLineKind.Same));
+        }
+
+        return result;
+    }
+
+    private enum DiffOperationKind { Same, Added, Removed }
+    private readonly record struct DiffOperation(DiffOperationKind Kind, int LeftIndex, int RightIndex);
+
+    private static List<DiffOperation>? MyersDiff(ReadOnlySpan<string> left, ReadOnlySpan<string> right)
+    {
+        var n = left.Length;
+        var m = right.Length;
+        if (n == 0)
+            return Enumerable.Range(0, m).Select(i => new DiffOperation(DiffOperationKind.Added, -1, i)).ToList();
+        if (m == 0)
+            return Enumerable.Range(0, n).Select(i => new DiffOperation(DiffOperationKind.Removed, i, -1)).ToList();
+
+        var max = n + m;
+        var cap = Math.Min(max, 2048);
+        var trace = new List<int[]>(cap + 1);
+        int[] previous = [];
+        var found = -1;
+        for (var d = 0; d <= cap; d++)
+        {
+            var v = new int[2 * d + 1];
+            var done = false;
+            for (var k = -d; k <= d; k += 2)
+            {
+                int x;
+                if (d == 0)
+                {
+                    x = 0;
+                }
+                else if (k == -d)
+                {
+                    x = previous[(k + 1) + (d - 1)];
+                }
+                else if (k == d)
+                {
+                    x = previous[(k - 1) + (d - 1)] + 1;
+                }
+                else
+                {
+                    var down = previous[(k + 1) + (d - 1)];
+                    var rightStep = previous[(k - 1) + (d - 1)] + 1;
+                    x = down < rightStep ? rightStep : down;
+                }
+
+                var y = x - k;
+                while (x < n && y < m && left[x] == right[y])
+                {
+                    x++;
+                    y++;
+                }
+
+                v[k + d] = x;
+                if (x >= n && y >= m)
+                {
+                    done = true;
+                    break;
+                }
+            }
+
+            trace.Add(v);
+            previous = v;
+            if (done)
+            {
+                found = d;
+                break;
+            }
+        }
+
+        if (found < 0)
+            return null;
+
+        var reverse = new List<DiffOperation>();
+        var cx = n;
+        var cy = m;
+        for (var d = found; d > 0; d--)
+        {
+            var previousV = trace[d - 1];
+            var k = cx - cy;
+            int previousK;
+            if (k == -d || (k != d &&
+                            previousV[(k - 1) + (d - 1)] < previousV[(k + 1) + (d - 1)]))
+                previousK = k + 1;
+            else
+                previousK = k - 1;
+            var previousX = previousV[previousK + (d - 1)];
+            var previousY = previousX - previousK;
+
+            int midX;
+            int midY;
+            if (previousK == k - 1)
+            {
+                midX = previousX + 1;
+                midY = previousY;
+            }
+            else
+            {
+                midX = previousX;
+                midY = previousY + 1;
+            }
+
+            if (previousK == k - 1)
+                reverse.Add(new DiffOperation(DiffOperationKind.Removed, previousX, -1));
+            else
+                reverse.Add(new DiffOperation(DiffOperationKind.Added, -1, previousY));
+
+            for (var i = (cx - midX) - 1; i >= 0; i--)
+                reverse.Add(new DiffOperation(DiffOperationKind.Same, midX + i, midY + i));
+
+            cx = previousX;
+            cy = previousY;
+        }
+
+        for (var i = cx - 1; i >= 0; i--)
+            reverse.Add(new DiffOperation(DiffOperationKind.Same, i, i));
+
+        reverse.Reverse();
+        return reverse;
     }
 
     private static string[] SplitLines(string text)
