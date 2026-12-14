@@ -22,7 +22,7 @@
 <p align="center">
   <img alt=".NET" src="https://img.shields.io/badge/.NET-10-512BD4" />
   <img alt="C#" src="https://img.shields.io/badge/C%23-14-239120" />
-  <img alt="Avalonia" src="https://img.shields.io/badge/Avalonia-12.1-8B44AC" />
+  <img alt="Avalonia" src="https://img.shields.io/badge/Avalonia-12.2-8B44AC" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-17937F" />
 </p>
 

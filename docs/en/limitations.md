@@ -22,4 +22,4 @@
 - New language files cover the common UI; less common strings fall back to English until translated.
 - Undo history is kept only for the current session and is cleared when Ordoa exits. Permanent deletion, emptying the trash, overwriting copies/moves, and operations outside the undo scope cannot be undone and clear the history, preventing `Ctrl+Z` from undoing older steps by mistake.
 - System-level mounts are not implemented.
-- Linux prefers the native Wayland backend (Avalonia 12.1, experimental) and falls back to X11/XWayland when no compositor is available. Set `ORDOA_NO_WAYLAND=1` to force X11. On Wayland, KDE global menus, window icons, and background blur are not yet available.
+- Linux prefers the native Wayland backend (Avalonia 12.2, experimental) and falls back to X11/XWayland when no compositor is available. Set `ORDOA_NO_WAYLAND=1` to force X11. On Wayland, KDE global menus, window icons, and background blur are not yet available.

@@ -7,7 +7,7 @@
 ### 依赖
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/)（C# 14）
-- Linux：原生 Wayland（Avalonia 12.1 实验性后端，可用时优先启用）或 X11/XWayland；fontconfig；可选 `libsecret` / `secret-tool` 用于系统密钥环
+- Linux：原生 Wayland（Avalonia 12.2 实验性后端，可用时优先启用）或 X11/XWayland；fontconfig；可选 `libsecret` / `secret-tool` 用于系统密钥环
 - 构建不依赖系统原生文件管理器组件
 - 快速预览可选：视频/音频信息与缩略图需要 `ffmpeg` / `ffprobe`（可通过设置或 `ORDOA_FFMPEG` / `FFMPEG_PATH` 指定）；PDF 首页需要 `pdftoppm`（poppler-utils）
 
@@ -104,7 +104,7 @@ NativeAOT 需要本机 C/C++ 工具链：Linux 上为 clang 或 gcc，Windows �
 
 `aot-static` 输出为单文件；`aot` 输出不是单文件，`libSkiaSharp.so` / `libHarfBuzzSharp.so`（Windows 为对应 DLL）需要与可执行文件放在同一目录。
 
-`aot-static` 使用的是第三方 MIT 包 [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia)，版本与 Avalonia 12.1.4 / SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3 对齐。它不是完全静态可执行文件，运行时仍依赖 glibc、fontconfig、freetype 等系统库。
+`aot-static` 使用的是第三方 MIT 包 [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) 3.119.4.1（SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3），macOS 额外使用与 Avalonia 12.2.1 匹配的 StaticLink.Avalonia.Native 12.2.1.1。它不是完全静态可执行文件，运行时仍依赖 glibc、fontconfig、freetype 等系统库。
 
 macOS 使用 `aot-static` 时还需要 `StaticLink.Avalonia.Native`（脚本/项目已按 macOS RID 条件引用），并要求 macOS 13 或更高。
 

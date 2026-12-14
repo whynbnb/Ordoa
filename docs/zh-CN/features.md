@@ -10,7 +10,7 @@
 - **高级能力**：跨文件系统传输队列、XDG 回收站、压缩/解压、SHA-256、chmod、远程会话与书签；网格视图按可视区域虚拟化，超大目录也能快速滚动。
 - **Linux 原生体验**：XDG 路径、XDG Trash、Unix 权限、系统密钥环（libsecret）、终端启动、磁盘挂载点。
 - **键盘友好**：所有主要操作都有快捷键，`Ctrl+Shift+P` 可搜索并执行命令；常用操作的快捷键可在设置中重新绑定。
-- **Avalonia 最新版**：Avalonia 12.1、C# 14、.NET 10；同时构建 macOS 与 Windows 版本。
+- **Avalonia 最新版**：Avalonia 12.2、C# 14、.NET 10；同时构建 macOS 与 Windows 版本。
 ## 功能
 
 ### 浏览与组织

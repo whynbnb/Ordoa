@@ -10,7 +10,7 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - **Power features**: cross-filesystem transfer queue, XDG trash, archive browsing and extraction, SHA-256, chmod, remote sessions, and bookmarks; the grid view virtualizes by viewport, so very large folders stay responsive.
 - **Native Linux experience**: XDG paths, XDG Trash, Unix permissions, the system keyring (libsecret), terminal launching, and disk mount points.
 - **Keyboard-friendly**: every major action has a shortcut, `Ctrl+Shift+P` opens a searchable command palette, and common shortcuts can be rebound in Settings.
-- **Latest Avalonia**: Avalonia 12.1, C# 14, and .NET 10; macOS and Windows builds are produced from the same codebase.
+- **Latest Avalonia**: Avalonia 12.2, C# 14, and .NET 10; macOS and Windows builds are produced from the same codebase.
 ## Features
 
 ### Browsing and organization

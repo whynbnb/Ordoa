@@ -7,7 +7,7 @@
 ### Requirements
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/) (C# 14)
-- Linux: native Wayland (Avalonia 12.1 experimental backend, preferred when available) or X11/XWayland; fontconfig; optional `libsecret`/`secret-tool` for the system keyring
+- Linux: native Wayland (Avalonia 12.2 experimental backend, preferred when available) or X11/XWayland; fontconfig; optional `libsecret`/`secret-tool` for the system keyring
 - No system-native file manager components are required to build
 - Optional for Quick Look: `ffmpeg`/`ffprobe` for video/audio information and thumbnails (configurable in Settings or via `ORDOA_FFMPEG`/`FFMPEG_PATH`); `pdftoppm` (poppler-utils) for PDF first-page rendering
 
@@ -104,7 +104,7 @@ NativeAOT requires a local C/C++ toolchain: clang or gcc on Linux, and Visual St
 
 `aot-static` produces a single file; `aot` is not single-file, and `libSkiaSharp.so` / `libHarfBuzzSharp.so` (or the corresponding DLLs on Windows) must sit next to the executable.
 
-`aot-static` uses the third-party MIT package [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia), aligned with Avalonia 12.1.4 / SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3. It is not a fully static executable and still depends on system libraries such as glibc, fontconfig, and freetype at runtime.
+`aot-static` uses the third-party MIT package [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) 3.119.4.1 (SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3) and, on macOS, StaticLink.Avalonia.Native 12.2.1.1 matching Avalonia 12.2.1. It is not a fully static executable and still depends on system libraries such as glibc, fontconfig, and freetype at runtime.
 
 On macOS, `aot-static` also requires `StaticLink.Avalonia.Native` (the scripts/projects reference it conditionally for macOS RIDs) and macOS 13 or later.
 

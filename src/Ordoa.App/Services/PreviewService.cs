@@ -15,7 +15,8 @@ using Ordoa.Core.Services;
 using Ordoa.Core.Util;
 using Sdcb.SimdCodecs.Abstractions;
 using SkiaSharp;
-using SimdCodecsFacade = Sdcb.SimdCodecs.SimdCodecs;
+using ImageCodecs = Sdcb.SimdCodecs.ImageCodecs;
+using SimdPixelFormat = Sdcb.SimdCodecs.Abstractions.PixelFormat;
 
 namespace Ordoa.App.Services;
 
@@ -1039,8 +1040,8 @@ public sealed class PreviewService
     {
         try
         {
-            if (!SimdCodecsFacade.TryReadInfo(bytes, out var info) ||
-                !SimdCodecsFacade.IsDecodable(info.Format) ||
+            if (!ImageCodecs.TryReadInfo(bytes, out var info) ||
+                !ImageCodecs.IsDecodable(info.Format) ||
                 info.Width <= 0 || info.Height <= 0)
             {
                 return null;
@@ -1048,7 +1049,7 @@ public sealed class PreviewService
 
             var stride = checked(info.Width * 4);
             var pixels = GC.AllocateUninitializedArray<byte>(checked(stride * info.Height));
-            if (!SimdCodecsFacade.TryDecodeInto(bytes, pixels, stride, ImagePixelFormat.Bgra32))
+            if (!ImageCodecs.TryDecodeInto(bytes, pixels, stride, SimdPixelFormat.Bgra32))
                 return null;
 
             var sourceInfo = new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888,
@@ -1156,7 +1157,7 @@ public sealed class PreviewService
         var result = new WriteableBitmap(
             new PixelSize(bitmap.Width, bitmap.Height),
             new Vector(96, 96),
-            PixelFormat.Bgra8888,
+            Avalonia.Platform.PixelFormat.Bgra8888,
             AlphaFormat.Premul);
         using (var frame = result.Lock())
         {
