@@ -32,6 +32,7 @@ public sealed partial class SidebarEntryViewModel : ObservableObject
     /// <summary>Error from the most recent connection attempt, when any.</summary>
     public string? FailureMessage { get; init; }
     public bool IsFailed => !string.IsNullOrEmpty(FailureMessage);
+    public bool IsBookmark => Kind == SidebarEntryKind.Bookmark;
     public string TooltipText => IsFailed
         ? $"{Label}\n{Detail}\n{FailureMessage}"
         : Detail ?? Label;

@@ -11,6 +11,7 @@
             Classes.active="{Binding IsActive}"
             Classes.drop="{Binding IsDropTarget}"
             Classes.failed="{Binding IsFailed}"
+            Classes.bookmark="{Binding IsBookmark}"
             Click="OnEntryClick"
             ContextRequested="OnEntryContextRequested"
             ToolTip.Tip="{Binding TooltipText}"
@@ -20,7 +21,9 @@
             DragDrop.DragLeave="OnEntryDragLeave"
             DragDrop.Drop="OnEntryDrop">
       <Panel>
-        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2,0,2" VerticalAlignment="Center"
+        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center"
+              Classes="sidebaritemcontent"
+              Classes.compactitem="{Binding IsBookmark}"
               Opacity="{Binding IsDropTarget, Converter={StaticResource BoolToOpacityConverter}}">
           <Path Data="{Binding Icon}" Fill="{Binding IconBrush}"
                 Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"
@@ -79,6 +82,24 @@
       <Setter Property="CornerRadius" Value="7" />
       <Setter Property="Margin" Value="0,1" />
       <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Button.sidebaritem.bookmark">
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="9,2" />
+      <Setter Property="Margin" Value="0,0" />
+    </Style>
+    <Style Selector="Grid.sidebaritemcontent">
+      <Setter Property="Margin" Value="0,2" />
+    </Style>
+    <Style Selector="Grid.compactitem">
+      <Setter Property="Margin" Value="0,0" />
+    </Style>
+    <Style Selector="Button.sidebaritem.bookmark TextBlock.sidebarlabel">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.sidebaritem.bookmark TextBlock.sidebardetail">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="Margin" Value="0" />
     </Style>
     <Style Selector="ItemsControl.sidebar > ContentPresenter">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
