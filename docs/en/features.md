@@ -175,6 +175,35 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - Explanatory hints collapse into an info icon by default with the full text on hover; Settings → Appearance can disable collapsing and show the full text again.
 - The About window shows a two-part version aligned with the git tag, a six-character commit hash, and AOT/runtime information.
 - Icons use embedded vector paths and require no icon font.
+
+## Not yet implemented
+
+The following core file-related features are not currently implemented or scheduled for this release; they remain candidates for future work.
+
+### Search and indexing
+
+- Persistent full-text content index: maintain an incremental per-source index for text, source code, Markdown, JSON, CSV, PDF and DOCX; support BM25 ranking, highlighted snippets, paging, pending-index counters and index rebuilds, while keeping the existing `content:`, glob, exclusion, tag and color search syntax and saved searches. The current `content:` query scans on demand, reads only the first 8 MB, and does not extract text from PDF or DOCX.
+- Image and video metadata index: index EXIF capture time, GPS, camera, lens, exposure and dimensions, plus video duration, resolution and codec; expose metadata columns, sorting by capture time, and filtering by date and location, and connect this to organize-by-capture-date. Only a small subset of EXIF orientation is read today, and video metadata is read only while previewing.
+- Portable and offline index: keep an independent index directory per source that can live on the drive; allow browsing names and metadata and searching offline after the drive is disconnected, relocate it by volume identity after remounting or mount-path changes, and reconcile incrementally. The current index is a local cache only and falls back to scanning when unavailable.
+- Indexing reliability: retry only failed rows when a batch contains bad records; keep unreadable files with an error reason; refuse a full sweep that would remove more than half of the source's records; reconcile changes made while Ordoa was stopped; handle case-only renames on case-insensitive volumes and non-UTF-8 file names; exclude Ordoa's own data directories.
+
+### Media and preview
+
+- Built-in video and audio preview playback: play, pause, seek, volume, fullscreen and zoom inside Quick Preview; show hover frame previews on the video timeline (thumbstrips); optionally fall back to proxy files when the original cannot be decoded; and provide a batch thumbnail generation/rebuild job with missing, stale and force modes plus progress, pause and resume. Currently only the first video frame and audio parameters are shown, and full playback is handed to the system application.
+- Unified inspector: multi-selection properties; separate sections for metadata, derived files (thumbnails, caches and conversion outputs) and operation history; and an optional pop-out inspector window. The current UI has a single properties dialog and a preview panel.
+
+### File operations
+
+- Rule-based organize, flattening and folder merge: automatically move files into subfolders by modified time, created time or capture time (year, year-month or year-month-day), file kind or extension; flatten a directory with keep-both and skip conflict policies; preview the structure and conflict policy before merging folders. The current version has batch rename, conflict preview and folder-compare dry runs, but not rule-based organize, flattening or folder merging.
+- Operation result preview: preview the final directory tree before copy, move, rename, organize and merge operations, and revalidate paths, conflicts and source state at dispatch so stale plans are not written. Conflict lists and some dry runs exist, but there is no unified result-tree preview with dispatch-time revalidation.
+- S3 and object storage completion: multipart upload for large files, server-side copy, conditional writes (`If-Match` / `If-None-Match`), bucket-prefix indexing and search, and optional version-aware deletion and bucket trash prefixes. The current S3 implementation uses single-request PUTs and has limited support for these features.
+
+### Filesystems and mounts
+
+- System-level mounts by platform: use FUSE on Linux (with `/dev/fuse` and `fusermount3`); a localhost NFSv3 server with `/sbin/mount_nfs` on macOS (no kernel extension, with FSKit considered later); and evaluate WinFsp, Dokan, the Cloud Files API or a local SMB share on Windows. Mount local sources and remote connections as read-only directories first, serve listings and attributes from the index, read bytes on demand with block caching and read-ahead, report disconnected, permission and offline errors clearly, and unmount on exit. Writeable mounts are left for later evaluation.
+- Copy-on-write fast copy and volume topology: use `clonefile` on APFS, reflink on Btrfs and ZFS, and block cloning on ReFS when source and destination share a volume, falling back to streaming copy; detect APFS containers and firmlinks, Btrfs subvolumes, and ZFS datasets and pools with capacity correction; show mounted, unmounted, locked and offline states accurately; and keep a stable volume identity across remounts and drive-letter changes.
+- Hierarchical, drive-portable tags: support path hierarchy, color and icon; store tag data with the source or drive so it can rebind after the drive is moved to another machine. This is local drive portability only, not cross-device sync.
+
 ## More screenshots
 
 | Grid view | Split panes |
