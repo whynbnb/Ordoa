@@ -54,6 +54,8 @@ public static class FileCompareService
 
         var leftBytes = await ReadAllAsync(fileSystem, left, MaxTextBytes, cancellationToken).ConfigureAwait(false);
         var rightBytes = await ReadAllAsync(fileSystem, right, MaxTextBytes, cancellationToken).ConfigureAwait(false);
+        if (leftBytes.Length > MaxTextBytes || rightBytes.Length > MaxTextBytes)
+            return await CompareBinaryAsync(fileSystem, left, right, cancellationToken).ConfigureAwait(false);
 
         var leftText = TryDecodeText(leftBytes, left);
         var rightText = TryDecodeText(rightBytes, right);
@@ -102,9 +104,12 @@ public static class FileCompareService
         await using var stream = await fileSystem.OpenReadAsync(entry.Path, cancellationToken).ConfigureAwait(false);
         using var memory = new MemoryStream();
         var buffer = new byte[128 * 1024];
-        while (memory.Length < limit)
+        while (memory.Length <= limit)
         {
-            var read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, limit - memory.Length)),
+            var remaining = limit + 1 - memory.Length;
+            if (remaining <= 0)
+                break;
+            var read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)),
                 cancellationToken).ConfigureAwait(false);
             if (read <= 0)
                 break;
