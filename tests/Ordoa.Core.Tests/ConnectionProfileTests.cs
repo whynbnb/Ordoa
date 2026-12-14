@@ -27,6 +27,7 @@ public sealed class ConnectionProfileTests
                         Username = "ops",
                         SshAuth = SshAuthMethod.PrivateKey,
                         PrivateKeyPath = "/home/alice/.ssh/jump",
+                        HostKeyFingerprint = "SHA256:jump",
                     },
                 ],
             };
@@ -37,10 +38,13 @@ public sealed class ConnectionProfileTests
             Assert.Equal("bastion", jump.Host);
             Assert.Equal(2222, jump.Port);
             Assert.Equal(SshAuthMethod.PrivateKey, jump.SshAuth);
+            Assert.Equal("SHA256:jump", jump.HostKeyFingerprint);
 
             var clone = profile.Clone();
             clone.SshJumps[0].Host = "changed";
+            clone.SshJumps[0].HostKeyFingerprint = "SHA256:changed";
             Assert.Equal("bastion", profile.SshJumps[0].Host);
+            Assert.Equal("SHA256:jump", profile.SshJumps[0].HostKeyFingerprint);
         }
         finally
         {

@@ -24,17 +24,20 @@ public sealed class SftpFileSystem : FileSystemBase
     private readonly List<ForwardedPortLocal> _jumpPorts;
 
     private SftpFileSystem(ConnectionProfile profile, SftpClient client,
-        List<SshClient>? jumpClients = null, List<ForwardedPortLocal>? jumpPorts = null)
+        List<SshClient>? jumpClients = null, List<ForwardedPortLocal>? jumpPorts = null,
+        IReadOnlyDictionary<string, string>? jumpHostKeyFingerprints = null)
         : base(profile.Id, profile.Scheme, profile.Name)
     {
         _profile = profile;
         _client = client;
         _jumpClients = jumpClients ?? [];
         _jumpPorts = jumpPorts ?? [];
+        JumpHostKeyFingerprints = jumpHostKeyFingerprints ?? new Dictionary<string, string>();
     }
 
     public string? HostKeyFingerprint { get; private set; }
     public bool HostKeyAccepted { get; private set; }
+    public IReadOnlyDictionary<string, string> JumpHostKeyFingerprints { get; }
 
     public override FileSystemCapabilities Capabilities =>
         FileSystemCapabilities.List | FileSystemCapabilities.Read | FileSystemCapabilities.Write |
@@ -56,6 +59,7 @@ public sealed class SftpFileSystem : FileSystemBase
                 : SshProxyJump.Parse(profile.ProxyJump, profile.Username);
             var jumpClients = new List<SshClient>();
             var jumpPorts = new List<ForwardedPortLocal>();
+            var jumpHostKeyFingerprints = new Dictionary<string, string>(StringComparer.Ordinal);
             var targetHost = profile.Host;
             var targetPort = profile.EffectivePort;
             var connectHost = jumps.Count > 0 ? jumps[0].Host : targetHost;
@@ -96,14 +100,44 @@ public sealed class SftpFileSystem : FileSystemBase
                         var hostKey = e.HostKey ?? [];
                         var keyType = GetHostKeyType(hostKey) ?? e.HostKeyName ?? string.Empty;
                         var known = KnownHostsStore.Default.Check(hop.Host, hop.Port, keyType, hostKey);
-                        if (known.Status is KnownHostsStatus.Revoked or KnownHostsStatus.Mismatch)
+
+                        if (known.Status == KnownHostsStatus.Revoked)
                         {
                             e.CanTrust = false;
-                            jumpError = L10n.T("跳板机主机密钥校验失败，连接已中止。");
+                            jumpError = L10n.T("跳板机主机密钥已被 known_hosts 标记为吊销，连接已中止。");
+                            return;
                         }
-                        else
+
+                        if (jumpProfile is not null &&
+                            !string.IsNullOrWhiteSpace(jumpProfile.HostKeyFingerprint))
                         {
-                            e.CanTrust = true;
+                            e.CanTrust = string.Equals(jumpProfile.HostKeyFingerprint, e.FingerPrintSHA256,
+                                StringComparison.Ordinal);
+                            if (!e.CanTrust)
+                                jumpError = L10n.T("跳板机主机密钥与之前保存的指纹不一致，连接已中止。");
+                            return;
+                        }
+
+                        switch (known.Status)
+                        {
+                            case KnownHostsStatus.Match:
+                                e.CanTrust = true;
+                                break;
+                            case KnownHostsStatus.Mismatch:
+                                e.CanTrust = false;
+                                jumpError = L10n.T("跳板机主机密钥与 known_hosts 中的记录不一致，连接已中止。");
+                                break;
+                            default:
+                                if (jumpProfile is null)
+                                {
+                                    e.CanTrust = false;
+                                    jumpError = L10n.T("跳板机主机密钥未知，请先在 known_hosts 中添加记录或使用连接设置中的跳板机配置。");
+                                    break;
+                                }
+                                e.CanTrust = true;
+                                if (!string.IsNullOrWhiteSpace(e.FingerPrintSHA256))
+                                    jumpHostKeyFingerprints[jumpProfile.Id] = e.FingerPrintSHA256;
+                                break;
                         }
                     };
                     jump.Connect();
@@ -183,7 +217,8 @@ public sealed class SftpFileSystem : FileSystemBase
                 try
                 {
                     client.Connect();
-                    result = new SftpFileSystem(profile, client, jumpClients, jumpPorts)
+                    result = new SftpFileSystem(profile, client, jumpClients, jumpPorts,
+                        jumpHostKeyFingerprints)
                     {
                         HostKeyFingerprint = string.IsNullOrWhiteSpace(profile.HostKeyFingerprint)
                             ? fingerprint

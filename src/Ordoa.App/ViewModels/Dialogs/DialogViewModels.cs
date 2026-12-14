@@ -63,9 +63,11 @@ public sealed partial class SshJumpEditorViewModel : ObservableObject
         _username = string.IsNullOrWhiteSpace(profile?.Username) ? defaultUser ?? string.Empty : profile.Username;
         _authIndex = (int)(profile?.SshAuth ?? SshAuthMethod.Agent);
         _privateKeyPath = profile?.PrivateKeyPath ?? string.Empty;
+        HostKeyFingerprint = profile?.HostKeyFingerprint;
     }
 
     public string Id { get; }
+    public string? HostKeyFingerprint { get; }
 
     [ObservableProperty]
     private string _host = string.Empty;
@@ -104,6 +106,7 @@ public sealed partial class SshJumpEditorViewModel : ObservableObject
             Username = Username.Trim(),
             SshAuth = (SshAuthMethod)Math.Clamp(AuthIndex, 0, 2),
             PrivateKeyPath = (PrivateKeyPath ?? string.Empty).Trim(),
+            HostKeyFingerprint = HostKeyFingerprint,
         };
     }
 }

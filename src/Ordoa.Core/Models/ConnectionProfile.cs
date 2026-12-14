@@ -27,6 +27,8 @@ public sealed class SshJumpProfile
     public string Username { get; set; } = string.Empty;
     public SshAuthMethod SshAuth { get; set; } = SshAuthMethod.Password;
     public string PrivateKeyPath { get; set; } = string.Empty;
+    /// <summary>SHA-256 fingerprint accepted for this jump host on first use.</summary>
+    public string? HostKeyFingerprint { get; set; }
 
     public SshJumpProfile Clone() => (SshJumpProfile)MemberwiseClone();
 }

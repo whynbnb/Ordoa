@@ -1760,5 +1760,9 @@
  "预览图片": "Image preview",
  "预览文本": "Text preview",
  "需要安装 7z 命令行工具才能读取加密的 ZIP 压缩包": "Install the 7z command-line tool to read encrypted ZIP archives",
- "需要安装 7z 命令行工具才能解压加密的 ZIP 压缩包": "Install the 7z command-line tool to extract encrypted ZIP archives"
+ "需要安装 7z 命令行工具才能解压加密的 ZIP 压缩包": "Install the 7z command-line tool to extract encrypted ZIP archives",
+ "跳板机主机密钥已被 known_hosts 标记为吊销，连接已中止。": "The jump-host key is marked as revoked in known_hosts; the connection was aborted.",
+ "跳板机主机密钥与之前保存的指纹不一致，连接已中止。": "The jump-host key does not match the saved fingerprint; the connection was aborted.",
+ "跳板机主机密钥与 known_hosts 中的记录不一致，连接已中止。": "The jump-host key does not match the entry in known_hosts; the connection was aborted.",
+ "跳板机主机密钥未知，请先在 known_hosts 中添加记录或使用连接设置中的跳板机配置。": "The jump-host key is unknown; add it to known_hosts or configure the jump host in the connection settings first."
 }

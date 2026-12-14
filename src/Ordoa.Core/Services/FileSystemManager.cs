@@ -318,11 +318,24 @@ public sealed class FileSystemManager : IAsyncDisposable
 
         try
         {
-            if (fs is SftpFileSystem sftp && sftp.HostKeyAccepted &&
-                !string.Equals(profile.HostKeyFingerprint, sftp.HostKeyFingerprint, StringComparison.Ordinal))
+            if (fs is SftpFileSystem sftp)
             {
-                profile.HostKeyFingerprint = sftp.HostKeyFingerprint;
-                if (Connections.Get(profile.Id) is not null)
+                var hostKeyChanged = false;
+                if (sftp.HostKeyAccepted &&
+                    !string.Equals(profile.HostKeyFingerprint, sftp.HostKeyFingerprint, StringComparison.Ordinal))
+                {
+                    profile.HostKeyFingerprint = sftp.HostKeyFingerprint;
+                    hostKeyChanged = true;
+                }
+                foreach (var jump in profile.SshJumps ?? [])
+                {
+                    if (!sftp.JumpHostKeyFingerprints.TryGetValue(jump.Id, out var fingerprint) ||
+                        string.Equals(jump.HostKeyFingerprint, fingerprint, StringComparison.Ordinal))
+                        continue;
+                    jump.HostKeyFingerprint = fingerprint;
+                    hostKeyChanged = true;
+                }
+                if (hostKeyChanged && Connections.Get(profile.Id) is not null)
                     Connections.Save(profile);
             }
 
