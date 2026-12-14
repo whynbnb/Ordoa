@@ -650,12 +650,14 @@ public sealed class UndoService
         }
 
         var errors = new List<string>();
+        var completed = new List<(RenameOperation Operation, FileEntry Snapshot, bool Applied)>();
         foreach (var operation in operations)
         {
             try
             {
                 await operation.Record.FileSystem
                     .MoveAsync(operation.Temp, operation.Target, CancellationToken.None).ConfigureAwait(true);
+                completed.Add((operation, operation.Record.Snapshot, operation.Record.Applied));
                 operation.Record.Snapshot =
                     await TryGetEntryAsync(operation.Record.FileSystem, operation.Target).ConfigureAwait(true) ??
                     operation.Record.Snapshot;
@@ -664,15 +666,39 @@ public sealed class UndoService
             catch (Exception ex)
             {
                 errors.Add($"{operation.Target}: {ex.Message}");
-                try
+                for (var i = completed.Count - 1; i >= 0; i--)
                 {
-                    await operation.Record.FileSystem
-                        .MoveAsync(operation.Temp, operation.Source, CancellationToken.None).ConfigureAwait(true);
+                    var move = completed[i];
+                    try
+                    {
+                        await move.Operation.Record.FileSystem
+                            .MoveAsync(move.Operation.Target, move.Operation.Temp, CancellationToken.None)
+                            .ConfigureAwait(true);
+                        move.Operation.Record.Snapshot = move.Snapshot;
+                        move.Operation.Record.Applied = move.Applied;
+                    }
+                    catch (Exception rollback)
+                    {
+                        errors.Add($"{move.Operation.Target}: {rollback.Message}");
+                    }
                 }
-                catch (Exception rollback)
+
+                foreach (var item in operations)
                 {
-                    errors.Add($"{operation.Source}: {rollback.Message}");
+                    try
+                    {
+                        if (await item.Record.FileSystem.ExistsAsync(item.Temp).ConfigureAwait(true))
+                        {
+                            await item.Record.FileSystem
+                                .MoveAsync(item.Temp, item.Source, CancellationToken.None).ConfigureAwait(true);
+                        }
+                    }
+                    catch (Exception rollback)
+                    {
+                        errors.Add($"{item.Source}: {rollback.Message}");
+                    }
                 }
+                break;
             }
         }
 
