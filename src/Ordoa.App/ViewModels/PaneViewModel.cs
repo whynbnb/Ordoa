@@ -38,6 +38,9 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _gitCts;
     private FileSystemWatcher? _watcher;
     private CancellationTokenSource? _watchDebounce;
+    private readonly object _watchSync = new();
+    private string? _watcherPath;
+    private bool _watchRefreshPending;
     private int _loadVersion;
     private GitRepositoryStatus? _gitStatus;
     private string _lastTitle = string.Empty;
@@ -578,7 +581,6 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             return;
         }
 
-        StopWatcher();
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _gitCts?.Cancel();
@@ -594,6 +596,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         ErrorMessage = null;
         IsEmpty = false;
         SetTrashPermissionHelp(false);
+        StartWatcher();
 
         try
         {
@@ -701,6 +704,14 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 UpdateEmptyState();
                 OnPropertyChanged(nameof(ItemCountText));
                 Navigated?.Invoke(this);
+                bool refreshPending;
+                lock (_watchSync)
+                {
+                    refreshPending = _watchRefreshPending;
+                    _watchRefreshPending = false;
+                }
+                if (refreshPending && !HasError)
+                    _ = RefreshAsync();
             }
         }
     }
@@ -3516,37 +3527,57 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
     private void StartWatcher()
     {
-        StopWatcher();
         if (_disposed || !FileSystem.IsLocal || IsTrash || !Directory.Exists(CurrentPath))
+        {
+            StopWatcher();
             return;
-
-        try
-        {
-            var watcher = new FileSystemWatcher(CurrentPath)
-            {
-                IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite |
-                               NotifyFilters.Size | NotifyFilters.Attributes,
-                EnableRaisingEvents = true,
-            };
-            watcher.Created += (_, _) => ScheduleWatchRefresh();
-            watcher.Changed += (_, _) => ScheduleWatchRefresh();
-            watcher.Deleted += (_, _) => ScheduleWatchRefresh();
-            watcher.Renamed += (_, _) => ScheduleWatchRefresh();
-            watcher.Error += (_, _) => ScheduleWatchRefresh();
-            _watcher = watcher;
         }
-        catch (Exception ex)
+
+        lock (_watchSync)
         {
-            Log.Warn($"无法监听目录变化: {CurrentPath}", ex);
+            if (_disposed)
+                return;
+            if (_watcher is not null && string.Equals(_watcherPath, CurrentPath, StringComparison.Ordinal))
+                return;
+            StopWatcherCore();
+            _watcherPath = CurrentPath;
+            try
+            {
+                var watcher = new FileSystemWatcher(CurrentPath)
+                {
+                    IncludeSubdirectories = false,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite |
+                                   NotifyFilters.Size | NotifyFilters.Attributes,
+                    EnableRaisingEvents = true,
+                };
+                watcher.Created += (_, _) => ScheduleWatchRefresh();
+                watcher.Changed += (_, _) => ScheduleWatchRefresh();
+                watcher.Deleted += (_, _) => ScheduleWatchRefresh();
+                watcher.Renamed += (_, _) => ScheduleWatchRefresh();
+                watcher.Error += (_, _) => ScheduleWatchRefresh();
+                _watcher = watcher;
+            }
+            catch (Exception ex)
+            {
+                _watcherPath = null;
+                Log.Warn($"无法监听目录变化: {CurrentPath}", ex);
+            }
         }
     }
 
     private void StopWatcher()
     {
+        lock (_watchSync)
+            StopWatcherCore();
+    }
+
+    private void StopWatcherCore()
+    {
         _watchDebounce?.Cancel();
         _watchDebounce?.Dispose();
         _watchDebounce = null;
+        _watchRefreshPending = false;
+        _watcherPath = null;
 
         if (_watcher is null)
             return;
@@ -3565,10 +3596,16 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         if (_disposed)
             return;
 
-        _watchDebounce?.Cancel();
-        _watchDebounce?.Dispose();
-        var cts = new CancellationTokenSource();
-        _watchDebounce = cts;
+        CancellationTokenSource cts;
+        lock (_watchSync)
+        {
+            if (_disposed)
+                return;
+            _watchDebounce?.Cancel();
+            _watchDebounce?.Dispose();
+            cts = new CancellationTokenSource();
+            _watchDebounce = cts;
+        }
         var token = cts.Token;
 
         _ = Task.Run(async () =>
@@ -3578,8 +3615,15 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 await Task.Delay(320, token).ConfigureAwait(false);
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (!_disposed && !IsLoading && !IsSearchActive)
-                        _ = RefreshAsync();
+                    if (_disposed)
+                        return;
+                    if (IsLoading || IsSearchActive)
+                    {
+                        lock (_watchSync)
+                            _watchRefreshPending = true;
+                        return;
+                    }
+                    _ = RefreshAsync();
                 });
             }
             catch (OperationCanceledException) { /* superseded */ }
