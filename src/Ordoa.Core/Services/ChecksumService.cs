@@ -88,6 +88,10 @@ public static class ChecksumService
             {
                 children = await fileSystem.ListAsync(current, cancellationToken).ConfigureAwait(false);
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch
             {
                 continue;
