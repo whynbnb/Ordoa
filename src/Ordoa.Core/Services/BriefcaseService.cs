@@ -675,15 +675,62 @@ public sealed class BriefcaseService
         try
         {
             await fileSystem.MoveAsync(tempPath, destinationPath, cancellationToken).ConfigureAwait(false);
+            return;
         }
-        catch
+        catch (Exception ex) when (allowOverwrite && ex is not OperationCanceledException)
         {
-            if (!allowOverwrite)
+            if (fileSystem.IsLocal)
+            {
+                try
+                {
+                    File.Move(tempPath, destinationPath, overwrite: true);
+                    return;
+                }
+                catch (Exception moveError) when (moveError is IOException or UnauthorizedAccessException)
+                {
+                    // Fall through to the safe backup/restore path below.
+                }
+            }
+
+            if (await TryGetEntryAsync(fileSystem, tempPath, cancellationToken).ConfigureAwait(false) is null ||
+                await TryGetEntryAsync(fileSystem, destinationPath, cancellationToken).ConfigureAwait(false) is null)
+            {
                 throw;
-            if (await TryGetEntryAsync(fileSystem, destinationPath, cancellationToken).ConfigureAwait(false) is null)
+            }
+
+            // Never delete the existing destination before the replacement is
+            // known to succeed. Move it aside first and restore it on failure.
+            var parent = fileSystem.GetParent(destinationPath);
+            var backupPath = fileSystem.Combine(parent,
+                BriefcaseSpec.TempFilePrefix + "bak-" + Guid.NewGuid().ToString("N"));
+            await fileSystem.MoveAsync(destinationPath, backupPath, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await fileSystem.MoveAsync(tempPath, destinationPath, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                try
+                {
+                    await fileSystem.MoveAsync(backupPath, destinationPath, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception restoreError)
+                {
+                    Log.Warn($"恢复公文包备份文件失败: {destinationPath}", restoreError);
+                }
                 throw;
-            await fileSystem.DeleteAsync(destinationPath, recursive: false, cancellationToken).ConfigureAwait(false);
-            await fileSystem.MoveAsync(tempPath, destinationPath, cancellationToken).ConfigureAwait(false);
+            }
+
+            try
+            {
+                await fileSystem.DeleteAsync(backupPath, recursive: false, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception cleanupError)
+            {
+                Log.Warn($"清理公文包备份文件失败: {backupPath}", cleanupError);
+            }
         }
     }
 
