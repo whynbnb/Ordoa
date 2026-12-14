@@ -83,6 +83,29 @@ public sealed class FileCompareTests : IDisposable
     }
 
     [Fact]
+    public async Task LargeDiffAlignsCommonBlockWithDifferentLengthEdits()
+    {
+        var leftLines = Enumerable.Range(0, 1500).Select(index => $"left-only-{index}")
+            .Concat(Enumerable.Range(0, 2200).Select(index => $"shared-{index}"))
+            .Concat(Enumerable.Range(0, 1500).Select(index => $"left-tail-{index}")).ToList();
+        var rightLines = Enumerable.Range(0, 1000).Select(index => $"right-only-{index}")
+            .Concat(Enumerable.Range(0, 2200).Select(index => $"shared-{index}"))
+            .Concat(Enumerable.Range(0, 1000).Select(index => $"right-tail-{index}")).ToList();
+        var left = await WriteAsync("large-align-left.txt", string.Join('\n', leftLines));
+        var right = await WriteAsync("large-align-right.txt", string.Join('\n', rightLines));
+
+        var result = await FileCompareService.CompareAsync(LocalFileSystem.Instance, left, right);
+
+        Assert.Equal(FileCompareKind.Text, result.Kind);
+        Assert.Contains(result.Lines, line => line.Kind == CompareLineKind.Same &&
+                                              line.LeftText == "shared-1100" &&
+                                              line.LeftNumber == 1500 + 1100 + 1 &&
+                                              line.RightNumber == 1000 + 1100 + 1);
+        Assert.True(result.Added >= 2000);
+        Assert.True(result.Removed >= 3000);
+    }
+
+    [Fact]
     public async Task InvalidUtf8FilesAreNotReportedIdentical()
     {
         var left = await WriteBytesAsync("invalid-left.bin", [0xFF]);
