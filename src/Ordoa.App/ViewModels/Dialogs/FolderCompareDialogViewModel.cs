@@ -140,8 +140,9 @@ public sealed partial class FolderCompareDialogViewModel : ObservableObject, IDi
     {
         _cts?.Cancel();
         _cts?.Dispose();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        var token = cts.Token;
 
         IsScanning = true;
         HasScanned = false;
@@ -164,6 +165,8 @@ public sealed partial class FolderCompareDialogViewModel : ObservableObject, IDi
                 _leftFileSystem, _leftRoot, _rightFileSystem, _rightRoot,
                 new FolderCompareOptions(IncludeHidden, CompareContents),
                 progress, token).ConfigureAwait(true);
+            if (!ReferenceEquals(_cts, cts) || token.IsCancellationRequested)
+                return;
 
             foreach (var item in items)
                 _allRows.Add(new FolderCompareRowViewModel(item));
@@ -177,19 +180,24 @@ public sealed partial class FolderCompareDialogViewModel : ObservableObject, IDi
         }
         catch (OperationCanceledException)
         {
-            Status = L10n.T("已取消");
+            if (ReferenceEquals(_cts, cts))
+                Status = L10n.T("已取消");
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            if (ReferenceEquals(_cts, cts))
+                Status = ex.Message;
         }
         finally
         {
-            if (!token.IsCancellationRequested)
-                IsScanning = false;
-            ProgressText = string.Empty;
-            OnPropertyChanged(nameof(CanSyncRight));
-            OnPropertyChanged(nameof(CanSyncLeft));
+            if (ReferenceEquals(_cts, cts))
+            {
+                if (!token.IsCancellationRequested)
+                    IsScanning = false;
+                ProgressText = string.Empty;
+                OnPropertyChanged(nameof(CanSyncRight));
+                OnPropertyChanged(nameof(CanSyncLeft));
+            }
         }
     }
 

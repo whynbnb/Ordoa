@@ -30,8 +30,9 @@ public sealed partial class NetworkDiscoveryDialogViewModel : ObservableObject, 
     {
         _cts?.Cancel();
         _cts?.Dispose();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        var token = cts.Token;
         IsScanning = true;
         Services.Clear();
         SelectedService = null;
@@ -39,6 +40,8 @@ public sealed partial class NetworkDiscoveryDialogViewModel : ObservableObject, 
         try
         {
             var found = await _discovery.DiscoverAsync(TimeSpan.FromSeconds(2.5), token).ConfigureAwait(true);
+            if (!ReferenceEquals(_cts, cts) || token.IsCancellationRequested)
+                return;
             foreach (var service in found)
                 Services.Add(service);
             SelectedService = Services.FirstOrDefault(service => service.CanUse) ?? Services.FirstOrDefault();
@@ -48,15 +51,18 @@ public sealed partial class NetworkDiscoveryDialogViewModel : ObservableObject, 
         }
         catch (OperationCanceledException)
         {
-            Status = L10n.T("扫描已取消。");
+            if (ReferenceEquals(_cts, cts))
+                Status = L10n.T("扫描已取消。");
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            if (ReferenceEquals(_cts, cts))
+                Status = ex.Message;
         }
         finally
         {
-            IsScanning = false;
+            if (ReferenceEquals(_cts, cts))
+                IsScanning = false;
         }
     }
 
