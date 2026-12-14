@@ -16,6 +16,7 @@ public sealed class SmbFileSystem : FileSystemBase
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, INTFileStore> _stores = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ISMBFileStore> _interfaces = new(StringComparer.OrdinalIgnoreCase);
+    private bool _disposed;
 
     private SmbFileSystem(ConnectionProfile profile, SMB2Client client)
         : base(profile.Id, profile.Scheme, profile.Name)
@@ -159,7 +160,7 @@ public sealed class SmbFileSystem : FileSystemBase
             if (status != NTStatus.STATUS_SUCCESS)
                 throw new IOException(L10n.Format("打开文件失败: {0} ({1})", status, path));
 
-            return new SmbReadStream(store, handle, (int)Math.Min(_interfaces[share].MaxReadSize, 1024 * 1024));
+            return new SmbReadStream(this, store, handle, (int)Math.Min(_interfaces[share].MaxReadSize, 1024 * 1024));
         }
         finally
         {
@@ -187,7 +188,7 @@ public sealed class SmbFileSystem : FileSystemBase
             if (status != NTStatus.STATUS_SUCCESS)
                 throw new IOException(L10n.Format("创建文件失败: {0} ({1})", status, path));
 
-            return new SmbWriteStream(store, handle, (int)Math.Min(_interfaces[share].MaxWriteSize, 1024 * 1024));
+            return new SmbWriteStream(this, store, handle, (int)Math.Min(_interfaces[share].MaxWriteSize, 1024 * 1024));
         }
         finally
         {
@@ -352,16 +353,25 @@ public sealed class SmbFileSystem : FileSystemBase
 
     public override async ValueTask DisposeAsync()
     {
-        foreach (var store in _interfaces.Values)
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            try { store.Disconnect(); } catch { /* ignore */ }
+            if (_disposed)
+                return;
+            _disposed = true;
+            foreach (var store in _interfaces.Values)
+            {
+                try { store.Disconnect(); } catch { /* ignore */ }
+            }
+            _stores.Clear();
+            _interfaces.Clear();
+            try { _client.Logoff(); } catch { /* ignore */ }
+            try { _client.Disconnect(); } catch { /* ignore */ }
         }
-        _stores.Clear();
-        _interfaces.Clear();
-        try { _client.Logoff(); } catch { /* ignore */ }
-        try { _client.Disconnect(); } catch { /* ignore */ }
-        _gate.Dispose();
-        await Task.CompletedTask;
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private IReadOnlyList<FileEntry> ListShares(string parent, CancellationToken cancellationToken)
@@ -531,14 +541,16 @@ public sealed class SmbFileSystem : FileSystemBase
 
     private sealed class SmbReadStream : Stream
     {
+        private readonly SmbFileSystem _owner;
         private readonly INTFileStore _store;
         private readonly object _handle;
         private readonly int _chunkSize;
         private long _position;
         private bool _disposed;
 
-        public SmbReadStream(INTFileStore store, object handle, int chunkSize)
+        public SmbReadStream(SmbFileSystem owner, INTFileStore store, object handle, int chunkSize)
         {
+            _owner = owner;
             _store = store;
             _handle = handle;
             _chunkSize = Math.Clamp(chunkSize, 16 * 1024, 1024 * 1024);
@@ -559,18 +571,28 @@ public sealed class SmbFileSystem : FileSystemBase
             if (count <= 0)
                 return 0;
 
-            var status = _store.ReadFile(out var data, _handle, _position, Math.Min(count, _chunkSize));
-            if (status == NTStatus.STATUS_END_OF_FILE)
-                return 0;
-            if (status != NTStatus.STATUS_SUCCESS)
-                throw new IOException(L10n.Format("读取远程文件失败: {0}", status));
-            if (data is null || data.Length == 0)
-                return 0;
+            _owner._gate.Wait();
+            try
+            {
+                if (_disposed || _owner._disposed)
+                    throw new ObjectDisposedException(nameof(SmbReadStream));
+                var status = _store.ReadFile(out var data, _handle, _position, Math.Min(count, _chunkSize));
+                if (status == NTStatus.STATUS_END_OF_FILE)
+                    return 0;
+                if (status != NTStatus.STATUS_SUCCESS)
+                    throw new IOException(L10n.Format("读取远程文件失败: {0}", status));
+                if (data is null || data.Length == 0)
+                    return 0;
 
-            var length = Math.Min(data.Length, count);
-            Array.Copy(data, 0, buffer, offset, length);
-            _position += length;
-            return length;
+                var length = Math.Min(data.Length, count);
+                Array.Copy(data, 0, buffer, offset, length);
+                _position += length;
+                return length;
+            }
+            finally
+            {
+                _owner._gate.Release();
+            }
         }
 
         public override int Read(Span<byte> buffer)
@@ -594,10 +616,22 @@ public sealed class SmbFileSystem : FileSystemBase
 
         protected override void Dispose(bool disposing)
         {
-            if (!_disposed)
+            if (disposing && !_disposed)
             {
-                _disposed = true;
-                _store.CloseFile(_handle);
+                _owner._gate.Wait();
+                try
+                {
+                    if (!_disposed)
+                    {
+                        _disposed = true;
+                        if (!_owner._disposed)
+                            _store.CloseFile(_handle);
+                    }
+                }
+                finally
+                {
+                    _owner._gate.Release();
+                }
             }
             base.Dispose(disposing);
         }
@@ -605,14 +639,16 @@ public sealed class SmbFileSystem : FileSystemBase
 
     private sealed class SmbWriteStream : Stream
     {
+        private readonly SmbFileSystem _owner;
         private readonly INTFileStore _store;
         private readonly object _handle;
         private readonly int _chunkSize;
         private long _position;
         private bool _disposed;
 
-        public SmbWriteStream(INTFileStore store, object handle, int chunkSize)
+        public SmbWriteStream(SmbFileSystem owner, INTFileStore store, object handle, int chunkSize)
         {
+            _owner = owner;
             _store = store;
             _handle = handle;
             _chunkSize = Math.Clamp(chunkSize, 16 * 1024, 1024 * 1024);
@@ -630,19 +666,29 @@ public sealed class SmbFileSystem : FileSystemBase
 
         public override void Write(byte[] buffer, int offset, int count)
         {
-            var written = 0;
-            while (written < count)
+            _owner._gate.Wait();
+            try
             {
-                var chunk = Math.Min(count - written, _chunkSize);
-                var data = new byte[chunk];
-                Array.Copy(buffer, offset + written, data, 0, chunk);
-                var status = _store.WriteFile(out var bytesWritten, _handle, _position, data);
-                if (status != NTStatus.STATUS_SUCCESS)
-                    throw new IOException(L10n.Format("写入远程文件失败: {0}", status));
-                if (bytesWritten <= 0)
-                    throw new IOException(L10n.T("远程写入未返回进度"));
-                written += bytesWritten;
-                _position += bytesWritten;
+                if (_disposed || _owner._disposed)
+                    throw new ObjectDisposedException(nameof(SmbWriteStream));
+                var written = 0;
+                while (written < count)
+                {
+                    var chunk = Math.Min(count - written, _chunkSize);
+                    var data = new byte[chunk];
+                    Array.Copy(buffer, offset + written, data, 0, chunk);
+                    var status = _store.WriteFile(out var bytesWritten, _handle, _position, data);
+                    if (status != NTStatus.STATUS_SUCCESS)
+                        throw new IOException(L10n.Format("写入远程文件失败: {0}", status));
+                    if (bytesWritten <= 0)
+                        throw new IOException(L10n.T("远程写入未返回进度"));
+                    written += bytesWritten;
+                    _position += bytesWritten;
+                }
+            }
+            finally
+            {
+                _owner._gate.Release();
             }
         }
 
@@ -659,18 +705,45 @@ public sealed class SmbFileSystem : FileSystemBase
             return ValueTask.CompletedTask;
         }
 
-        public override void Flush() => _store.FlushFileBuffers(_handle);
+        public override void Flush()
+        {
+            _owner._gate.Wait();
+            try
+            {
+                if (_disposed || _owner._disposed)
+                    throw new ObjectDisposedException(nameof(SmbWriteStream));
+                _store.FlushFileBuffers(_handle);
+            }
+            finally
+            {
+                _owner._gate.Release();
+            }
+        }
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
 
         protected override void Dispose(bool disposing)
         {
-            if (!_disposed)
+            if (disposing && !_disposed)
             {
-                _disposed = true;
-                try { _store.FlushFileBuffers(_handle); } catch { /* ignore */ }
-                _store.CloseFile(_handle);
+                _owner._gate.Wait();
+                try
+                {
+                    if (!_disposed)
+                    {
+                        _disposed = true;
+                        if (!_owner._disposed)
+                        {
+                            try { _store.FlushFileBuffers(_handle); } catch { /* ignore */ }
+                            _store.CloseFile(_handle);
+                        }
+                    }
+                }
+                finally
+                {
+                    _owner._gate.Release();
+                }
             }
             base.Dispose(disposing);
         }
