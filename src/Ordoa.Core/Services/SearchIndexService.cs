@@ -313,6 +313,10 @@ public sealed class SearchIndexService : IDisposable
         if (parsed.IsEmpty || parsed.HasContent || parsed.Tags.Count > 0 || parsed.Color is not null)
             yield break;
 
+        HashSet<string> deltaPaths;
+        lock (_sync)
+            deltaPaths = new HashSet<string>(_delta.Keys, StringComparer.Ordinal);
+
         // Terms are substring matches, not prefixes, so every bucket may hold a
         // match (for example ".hidden" contains "hidden"). Buckets still keep
         // individual files small and let us stream the index with bounded memory.
@@ -343,7 +347,7 @@ public sealed class SearchIndexService : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!TryParseRecord(line, out var record))
                     continue;
-                if (_delta.ContainsKey(record.Path))
+                if (deltaPaths.Contains(record.Path))
                     continue;
 
                 var name = Path.GetFileName(record.Path);
