@@ -1050,6 +1050,12 @@ public sealed class PreviewService
                 return null;
             }
 
+            // SimdCodecs decodes at full size before we can downscale. Reject
+            // huge pixel buffers and let the Skia path decode at a scaled size.
+            const long maxSimdBytes = 64L * 1024 * 1024;
+            if ((long)info.Width * info.Height * 4 > maxSimdBytes)
+                return null;
+
             var stride = checked(info.Width * 4);
             var pixels = GC.AllocateUninitializedArray<byte>(checked(stride * info.Height));
             if (!ImageCodecs.TryDecodeInto(bytes, pixels, stride, SimdPixelFormat.Bgra32))
