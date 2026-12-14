@@ -42,7 +42,7 @@ public sealed class OpenWithService
             : entry.MimeType).ToLowerInvariant();
 
         var matching = applications
-            .Where(app => app.MimeTypes.Contains(mime))
+            .Where(app => !app.NoDisplay && app.MimeTypes.Contains(mime))
             .ToList();
 
         return matching.Count > 0
