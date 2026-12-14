@@ -266,8 +266,14 @@ public sealed class WindowManager
 
         var combined = new SessionState();
         var activeWindow = ActiveWindow;
+        int? activeTab = null;
         foreach (var closed in _closedSessions)
+        {
+            var offset = combined.Tabs.Count;
+            if (closed.Tabs.Count > 0)
+                activeTab = offset + Math.Clamp(closed.ActiveTab, 0, closed.Tabs.Count - 1);
             combined.Tabs.AddRange(closed.Tabs);
+        }
 
         foreach (var window in _windows)
         {
@@ -275,10 +281,14 @@ public sealed class WindowManager
                 continue;
 
             var part = viewModel.CreateSessionState();
-            if (ReferenceEquals(window, activeWindow))
-                combined.ActiveTab = combined.Tabs.Count + Math.Max(0, part.ActiveTab);
+            var offset = combined.Tabs.Count;
+            if (ReferenceEquals(window, activeWindow) && part.Tabs.Count > 0)
+                activeTab = offset + Math.Clamp(part.ActiveTab, 0, part.Tabs.Count - 1);
             combined.Tabs.AddRange(part.Tabs);
         }
+
+        if (activeTab is { } selected)
+            combined.ActiveTab = Math.Clamp(selected, 0, Math.Max(0, combined.Tabs.Count - 1));
 
         // An empty save can happen a second time while Avalonia is shutting the
         // last window down. Keep the session that was just written.
