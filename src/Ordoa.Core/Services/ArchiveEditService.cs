@@ -9,7 +9,9 @@ namespace Ordoa.Core.Services;
 public static class ArchiveEditService
 {
     public static bool CanWrite(ArchiveFormat format)
-        => format is ArchiveFormat.Zip or ArchiveFormat.Tar or ArchiveFormat.TarGz or ArchiveFormat.SevenZip;
+        => format == ArchiveFormat.Zip ||
+           format is ArchiveFormat.Tar or ArchiveFormat.TarGz or ArchiveFormat.SevenZip &&
+           SevenZipTool.IsAvailable;
 
     public static Task DeleteAsync(string archivePath, ArchiveFormat format, IReadOnlyList<string> entryPaths,
         string? password = null, CancellationToken cancellationToken = default)
