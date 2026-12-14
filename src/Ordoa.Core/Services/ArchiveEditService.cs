@@ -75,7 +75,17 @@ public static class ArchiveEditService
             foreach (var (localPath, name) in files)
             {
                 var archiveName = CombineArchivePath(archiveDirectory, name);
-                var target = Path.Combine(staging, archiveName.Replace('/', Path.DirectorySeparatorChar));
+                if (archiveName.Length == 0)
+                    throw new InvalidOperationException(L10n.T("名称无效"));
+                var target = Path.GetFullPath(
+                    Path.Combine(staging, archiveName.Replace('/', Path.DirectorySeparatorChar)));
+                var stagingRoot = Path.GetFullPath(staging).TrimEnd(Path.DirectorySeparatorChar) +
+                                  Path.DirectorySeparatorChar;
+                var comparison = OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal;
+                if (!target.StartsWith(stagingRoot, comparison))
+                    throw new InvalidOperationException(L10n.T("名称无效"));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 try
                 {
@@ -99,9 +109,25 @@ public static class ArchiveEditService
 
     public static string CombineArchivePath(string directory, string name)
     {
-        var normalized = (directory ?? "/").Replace('\\', '/').Trim('/');
-        var cleanName = name.Replace('\\', '/').Trim('/');
-        return normalized.Length == 0 ? cleanName : normalized + "/" + cleanName;
+        var parts = new List<string>();
+        void Append(string? value, bool convertBackslash)
+        {
+            if (string.IsNullOrEmpty(value))
+                return;
+            var text = convertBackslash ? value.Replace('\\', '/') : value;
+            foreach (var segment in text.Split('/', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (segment is "." or "..")
+                    throw new InvalidOperationException(L10n.T("名称无效"));
+                parts.Add(segment);
+            }
+        }
+
+        Append(directory ?? "/", convertBackslash: true);
+        // Backslashes are valid file name characters on Unix; keep them intact
+        // in the leaf name instead of turning them into path separators.
+        Append(name, convertBackslash: false);
+        return string.Join('/', parts);
     }
 
     private static void DeleteZipEntries(string archivePath, IReadOnlyList<string> entryPaths)
