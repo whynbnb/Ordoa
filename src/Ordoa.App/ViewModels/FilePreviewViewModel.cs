@@ -16,6 +16,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     private readonly AppServices _services;
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _pdfCts;
+    private int _pdfRequestVersion;
     private int _loadVersion;
     private string? _pdfLocalPath;
     private PaneViewModel? _pane;
@@ -374,6 +375,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         _pdfCts = new CancellationTokenSource();
         var cancellationToken = _pdfCts.Token;
         var version = _loadVersion;
+        var requestVersion = ++_pdfRequestVersion;
 
         IsPdfLoading = true;
         Notice = null;
@@ -403,12 +405,12 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            if (version == _loadVersion)
+            if (version == _loadVersion && requestVersion == _pdfRequestVersion)
                 Notice = ex.Message;
         }
         finally
         {
-            if (version == _loadVersion)
+            if (version == _loadVersion && requestVersion == _pdfRequestVersion)
                 IsPdfLoading = false;
         }
     }
