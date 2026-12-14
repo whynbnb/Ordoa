@@ -58,8 +58,8 @@ public sealed class SftpFileSystem : FileSystemBase
             var jumpPorts = new List<ForwardedPortLocal>();
             var targetHost = profile.Host;
             var targetPort = profile.EffectivePort;
-            var connectHost = targetHost;
-            var connectPort = targetPort;
+            var connectHost = jumps.Count > 0 ? jumps[0].Host : targetHost;
+            var connectPort = jumps.Count > 0 ? jumps[0].Port : targetPort;
             var finalHost = targetHost;
             var finalPort = targetPort;
             string? jumpError = null;
