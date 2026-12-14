@@ -62,18 +62,27 @@ public static class ImageConversionService
                 throw new InvalidOperationException(L10n.T("无法解码图片"));
 
             var maxDimension = Math.Max(0, options.MaxDimension);
+            SKBitmap? oriented = null;
             SKBitmap? resized = null;
             try
             {
+                var orientedSource = bitmap;
+                if (codec.EncodedOrigin != SKEncodedOrigin.TopLeft)
+                {
+                    oriented = Orient(bitmap, codec.EncodedOrigin);
+                    orientedSource = oriented;
+                }
+
                 var scale = maxDimension > 0
-                    ? Math.Min(1d, maxDimension / (double)Math.Max(bitmap.Width, bitmap.Height))
+                    ? Math.Min(1d, maxDimension / (double)Math.Max(orientedSource.Width, orientedSource.Height))
                     : 1d;
-                var source = bitmap;
+                var source = orientedSource;
                 if (scale < 1d)
                 {
-                    var width = Math.Max(1, (int)Math.Round(bitmap.Width * scale));
-                    var height = Math.Max(1, (int)Math.Round(bitmap.Height * scale));
-                    resized = bitmap.Resize(new SKImageInfo(width, height, bitmap.ColorType, bitmap.AlphaType),
+                    var width = Math.Max(1, (int)Math.Round(orientedSource.Width * scale));
+                    var height = Math.Max(1, (int)Math.Round(orientedSource.Height * scale));
+                    resized = orientedSource.Resize(
+                        new SKImageInfo(width, height, orientedSource.ColorType, orientedSource.AlphaType),
                         new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
                     if (resized is not null)
                         source = resized;
@@ -84,17 +93,61 @@ public static class ImageConversionService
                 if (data is null)
                     throw new InvalidOperationException(L10n.T("无法编码图片"));
 
-                Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
-                using var output = new FileStream(destinationPath, FileMode.Create, FileAccess.Write,
-                    FileShare.None);
-                data.SaveTo(output);
+                var fullDestination = Path.GetFullPath(destinationPath);
+                var directory = Path.GetDirectoryName(fullDestination)!;
+                Directory.CreateDirectory(directory);
+                var temp = Path.Combine(directory,
+                    "." + Path.GetFileName(fullDestination) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+                try
+                {
+                    using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write,
+                               FileShare.None))
+                    {
+                        data.SaveTo(output);
+                        output.Flush(flushToDisk: true);
+                    }
+                    File.Move(temp, fullDestination, overwrite: true);
+                }
+                catch
+                {
+                    try { File.Delete(temp); } catch { /* best effort */ }
+                    throw;
+                }
                 return destinationPath;
             }
             finally
             {
                 resized?.Dispose();
+                oriented?.Dispose();
             }
         }, cancellationToken);
+    }
+
+    private static SKBitmap Orient(SKBitmap source, SKEncodedOrigin origin)
+    {
+        var swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or
+            SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var width = swap ? source.Height : source.Width;
+        var height = swap ? source.Width : source.Height;
+        var target = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888,
+            SKAlphaType.Premul));
+
+        using var canvas = new SKCanvas(target);
+        var matrix = origin switch
+        {
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, source.Width, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, source.Width, 0, -1, source.Height, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, source.Height, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, source.Height, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, source.Height, -1, 0, source.Width, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, source.Width, 0, 0, 1),
+            _ => SKMatrix.CreateIdentity(),
+        };
+        canvas.SetMatrix(matrix);
+        using var paint = new SKPaint { IsAntialias = true };
+        canvas.DrawBitmap(source, 0, 0, paint);
+        return target;
     }
 
     private static SKEncodedImageFormat ToFormat(ImageTargetFormat format) => format switch
