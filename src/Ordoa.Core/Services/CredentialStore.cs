@@ -75,8 +75,8 @@ public sealed class CredentialStore : ICredentialStore
         if (_useMacKeychain)
         {
             var result = await RunAsync("security",
-                ["add-generic-password", "-s", ServiceName, "-a", connectionId, "-w", password, "-U"],
-                null, cancellationToken).ConfigureAwait(false);
+                ["add-generic-password", "-s", ServiceName, "-a", connectionId, "-U", "-w"],
+                password + "\n" + password + "\n", cancellationToken).ConfigureAwait(false);
             if (result.ExitCode == 0)
             {
                 await RemoveFallbackAsync(connectionId, cancellationToken).ConfigureAwait(false);
@@ -269,13 +269,27 @@ public sealed class CredentialStore : ICredentialStore
     {
         Directory.CreateDirectory(AppPaths.ConfigDirectory);
         var json = JsonSerializer.Serialize(map, CoreJsonContext.Default.DictionaryStringString);
-        var temp = AppPaths.CredentialsFile + ".tmp";
-        File.WriteAllText(temp, json, new UTF8Encoding(false));
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        var temp = AppPaths.CredentialsFile + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
         {
-            try { File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { /* ignore */ }
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temp, options))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+                writer.Write(json);
+            File.Move(temp, AppPaths.CredentialsFile, true);
         }
-        File.Move(temp, AppPaths.CredentialsFile, true);
+        catch
+        {
+            try { File.Delete(temp); } catch { /* best effort */ }
+            throw;
+        }
     }
 
     private static string Encode(string value) => Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
