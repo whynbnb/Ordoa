@@ -30,7 +30,8 @@ public sealed class WebDavFileSystem : FileSystemBase
     {
         _profile = profile;
         _http = http;
-        _root = PosixPath.Normalize(profile.InitialPath);
+        var normalizedRoot = PosixPath.Normalize(profile.NormalizeInitialPath(profile.InitialPath));
+        _root = normalizedRoot.Length > 1 ? normalizedRoot.TrimEnd('/') : "/";
         _baseUrl = $"{(profile.Secure ? "https" : "http")}://{profile.Host}:{profile.EffectivePort}";
     }
 
@@ -88,11 +89,13 @@ public sealed class WebDavFileSystem : FileSystemBase
     public override string NormalizePath(string path)
     {
         var normalized = PosixPath.Normalize(path);
-        if (normalized != _root && !normalized.StartsWith(_root.TrimEnd('/') + "/", StringComparison.Ordinal))
-        {
+        if (normalized == _root)
+            return normalized;
+        if (normalized == "/")
+            return _root;
+        if (!normalized.StartsWith(_root.TrimEnd('/') + "/", StringComparison.Ordinal))
             normalized = PosixPath.Combine(_root, normalized.TrimStart('/'));
-        }
-        return normalized;
+        return PosixPath.Normalize(normalized);
     }
 
     public override bool IsRoot(string path) => string.Equals(NormalizePath(path), _root, StringComparison.Ordinal);
