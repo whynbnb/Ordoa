@@ -38,12 +38,18 @@ public sealed class ClipboardService
     {
         if (HasInternal)
         {
-            if (!_hasExternal)
+            // Verify that the system clipboard still holds our in-process
+            // payload; the user may have copied something in another app.
+            await TryReadInternalAsync().ConfigureAwait(false);
+            if (HasInternal)
             {
-                _hasExternal = true;
-                Changed?.Invoke(this, EventArgs.Empty);
+                if (!_hasExternal)
+                {
+                    _hasExternal = true;
+                    Changed?.Invoke(this, EventArgs.Empty);
+                }
+                return;
             }
-            return;
         }
 
         IReadOnlyList<OperationSource> external;
@@ -94,13 +100,18 @@ public sealed class ClipboardService
                     return payload;
                 }
             }
+
+            // The clipboard no longer contains our in-process payload (external
+            // content or an empty clipboard), so the cached payload is stale.
+            _payload = null;
+            return null;
         }
         catch
         {
-            // Some platforms do not support in-process clipboard retrieval.
+            // Some platforms do not support in-process clipboard retrieval;
+            // keep the cached payload as a best-effort fallback.
+            return _payload;
         }
-
-        return _payload;
     }
 
     public async Task<IReadOnlyList<OperationSource>> TryReadExternalAsync(CancellationToken cancellationToken = default)
@@ -159,6 +170,10 @@ public sealed class ClipboardService
 
     public async Task SetTextAsync(string text)
     {
+        _payload = null;
+        _hasExternal = false;
+        Changed?.Invoke(this, EventArgs.Empty);
+
         var topLevel = _topLevel();
         var clipboard = topLevel?.Clipboard;
         if (clipboard is null)
