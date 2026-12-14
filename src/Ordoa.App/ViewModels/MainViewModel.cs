@@ -1655,12 +1655,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var firstNew = Tabs.Count;
         var restoredAny = false;
+        TabViewModel? restoredActive = null;
 
-        foreach (var tabState in session.Tabs)
+        for (var sessionIndex = 0; sessionIndex < session.Tabs.Count; sessionIndex++)
         {
-            var tab = await CreateTabFromSessionAsync(tabState, Tabs.Count).ConfigureAwait(true);
-            if (tab is not null)
-                restoredAny = true;
+            var tab = await CreateTabFromSessionAsync(session.Tabs[sessionIndex], Tabs.Count)
+                .ConfigureAwait(true);
+            if (tab is null)
+                continue;
+            restoredAny = true;
+            if (sessionIndex == session.ActiveTab)
+                restoredActive = tab;
         }
 
         // Keep pinned tabs ahead of regular ones even for older sessions.
@@ -1679,9 +1684,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         ActiveTab = activateFirstNew && firstNew < Tabs.Count
             ? Tabs[firstNew]
-            : session.ActiveTab > 0 && session.ActiveTab < Tabs.Count
-                ? Tabs[session.ActiveTab]
-                : Tabs[0];
+            : restoredActive ?? Tabs[0];
         OnPropertyChanged(nameof(HasTabs));
         OnPropertyChanged(nameof(CanCloseActiveTab));
         UpdateWindowTitle();
