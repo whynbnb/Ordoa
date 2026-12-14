@@ -246,7 +246,28 @@ public sealed class S3FileSystem : FileSystemBase
     public override async Task MoveAsync(string sourcePath, string destinationPath,
         CancellationToken cancellationToken = default)
     {
-        await CopyFileAsync(sourcePath, destinationPath, overwrite: false, null, cancellationToken)
+        var entry = await GetEntryAsync(sourcePath, cancellationToken).ConfigureAwait(false);
+        if (entry is null)
+            throw new FileNotFoundException(L10n.T("项目已不存在"), sourcePath);
+
+        if (entry.IsDirectory)
+        {
+            var sourcePrefix = KeyForPath(sourcePath).TrimEnd('/') + "/";
+            var destinationPrefix = KeyForPath(destinationPath).TrimEnd('/') + "/";
+            var keys = await ListKeysAsync(sourcePrefix, cancellationToken).ConfigureAwait(false);
+            foreach (var key in keys)
+            {
+                if (!key.StartsWith(sourcePrefix, StringComparison.Ordinal))
+                    continue;
+                await CopyObjectAsync(key, destinationPrefix + key[sourcePrefix.Length..], cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            foreach (var key in keys)
+                await DeleteObjectAsync(key, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await CopyObjectAsync(KeyForPath(sourcePath), KeyForPath(destinationPath), cancellationToken)
             .ConfigureAwait(false);
         await DeleteObjectAsync(KeyForPath(sourcePath), cancellationToken).ConfigureAwait(false);
     }
@@ -257,8 +278,13 @@ public sealed class S3FileSystem : FileSystemBase
         if (!overwrite && await ExistsAsync(destinationPath, cancellationToken).ConfigureAwait(false))
             throw new IOException(L10n.T("目标文件已存在"));
 
-        var sourceKey = KeyForPath(sourcePath);
-        var destinationKey = KeyForPath(destinationPath);
+        await CopyObjectAsync(KeyForPath(sourcePath), KeyForPath(destinationPath), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task CopyObjectAsync(string sourceKey, string destinationKey,
+        CancellationToken cancellationToken)
+    {
         using var request = new HttpRequestMessage(HttpMethod.Put, BuildUri(destinationKey));
         request.Headers.TryAddWithoutValidation("x-amz-copy-source",
             "/" + _bucket + "/" + EscapeKey(sourceKey));
