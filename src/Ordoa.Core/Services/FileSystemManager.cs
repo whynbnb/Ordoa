@@ -12,6 +12,7 @@ public sealed class FileSystemManager : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<string, Lazy<Task<IFileSystem>>> _sessions = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _manageGate = new(1, 1);
+    private readonly SemaphoreSlim _reconnectGate = new(1, 1);
 
     public FileSystemManager(ConnectionStore? connections = null, ICredentialStore? credentials = null)
     {
@@ -33,54 +34,45 @@ public sealed class FileSystemManager : IAsyncDisposable
             profile.Protocol == RemoteProtocol.Sftp || profile.Protocol == RemoteProtocol.Smb ||
             profile.Protocol == RemoteProtocol.WebDav || profile.Protocol == RemoteProtocol.S3)
         {
-            if (_sessions.TryGetValue(profile.Id, out var existing))
+            while (true)
             {
+                if (_sessions.TryGetValue(profile.Id, out var existing))
+                {
+                    try
+                    {
+                        return await existing.Value.ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        RemoveSession(profile.Id, existing);
+                    }
+                }
+
+                var lazy = new Lazy<Task<IFileSystem>>(() => ConnectCoreAsync(profile, passwordOverride,
+                    savePassword, cancellationToken, jumpPasswords));
+                if (!_sessions.TryAdd(profile.Id, lazy))
+                    continue;
+
                 try
                 {
-                    return await existing.Value.ConfigureAwait(false);
+                    return await lazy.Value.ConfigureAwait(false);
                 }
                 catch
                 {
-                    _sessions.TryRemove(profile.Id, out _);
+                    RemoveSession(profile.Id, lazy);
+                    throw;
                 }
-            }
-
-            var lazy = _sessions.GetOrAdd(profile.Id,
-                _ => new Lazy<Task<IFileSystem>>(() => ConnectCoreAsync(profile, passwordOverride, savePassword,
-                    cancellationToken, jumpPasswords)));
-
-            try
-            {
-                return await lazy.Value.ConfigureAwait(false);
-            }
-            catch
-            {
-                _sessions.TryRemove(profile.Id, out _);
-                throw;
             }
         }
 
         return Local;
     }
 
-    public async Task<IFileSystem> ConnectByIdAsync(string connectionId, CancellationToken cancellationToken = default)
+    public Task<IFileSystem> ConnectByIdAsync(string connectionId, CancellationToken cancellationToken = default)
     {
         var profile = Connections.Get(connectionId)
             ?? throw new InvalidOperationException(L10n.T("找不到保存的远程连接"));
-
-        if (_sessions.TryGetValue(connectionId, out var existing))
-        {
-            try
-            {
-                return await existing.Value.ConfigureAwait(false);
-            }
-            catch
-            {
-                _sessions.TryRemove(connectionId, out _);
-            }
-        }
-
-        return await ConnectAsync(profile, null, profile.SavePassword, cancellationToken).ConfigureAwait(false);
+        return ConnectAsync(profile, null, profile.SavePassword, cancellationToken);
     }
 
     public IFileSystem? GetCached(string connectionId)
@@ -97,28 +89,59 @@ public sealed class FileSystemManager : IAsyncDisposable
     public async Task<IFileSystem> ReconnectAsync(string connectionId, IFileSystem current,
         CancellationToken cancellationToken = default)
     {
-        if (_sessions.TryGetValue(connectionId, out var existing) &&
-            existing.IsValueCreated && existing.Value.IsCompletedSuccessfully &&
-            !ReferenceEquals(existing.Value.Result, current))
-            return existing.Value.Result;
-
-        IFileSystem? old = null;
-        if (_sessions.TryRemove(connectionId, out var oldLazy))
+        await _reconnectGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            try { old = await oldLazy.Value.ConfigureAwait(false); }
-            catch { /* old session is already broken */ }
-        }
+            ConnectionProfile? profile = null;
+            IFileSystem? old = null;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (_sessions.TryGetValue(connectionId, out var existing))
+                {
+                    IFileSystem? existingFileSystem;
+                    try
+                    {
+                        existingFileSystem = await existing.Value.ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        RemoveSession(connectionId, existing);
+                        continue;
+                    }
 
-        var profile = Connections.Get(connectionId)
-            ?? throw new InvalidOperationException(L10n.T("找不到保存的远程连接"));
-        var fileSystem = await ConnectAsync(profile, null, profile.SavePassword, cancellationToken)
-            .ConfigureAwait(false);
-        if (old is not null && !ReferenceEquals(old, fileSystem))
-        {
-            try { await old.DisposeAsync().ConfigureAwait(false); }
-            catch { /* ignore */ }
+                    if (!ReferenceEquals(existingFileSystem, current))
+                        return existingFileSystem;
+
+                    profile = Connections.Get(connectionId)
+                        ?? throw new InvalidOperationException(L10n.T("找不到保存的远程连接"));
+                    if (!RemoveSession(connectionId, existing))
+                    {
+                        profile = null;
+                        continue;
+                    }
+                    old = existingFileSystem;
+                    break;
+                }
+
+                profile = Connections.Get(connectionId)
+                    ?? throw new InvalidOperationException(L10n.T("找不到保存的远程连接"));
+                break;
+            }
+
+            var fileSystem = await ConnectAsync(profile, null, profile.SavePassword, cancellationToken)
+                .ConfigureAwait(false);
+            if (old is not null && !ReferenceEquals(old, fileSystem))
+            {
+                try { await old.DisposeAsync().ConfigureAwait(false); }
+                catch { /* ignore */ }
+            }
+            return fileSystem;
         }
-        return fileSystem;
+        finally
+        {
+            _reconnectGate.Release();
+        }
     }
 
     public async Task DisconnectAsync(string connectionId)
@@ -271,7 +294,12 @@ public sealed class FileSystemManager : IAsyncDisposable
             }
         }
         _manageGate.Dispose();
+        _reconnectGate.Dispose();
     }
+
+    private bool RemoveSession(string connectionId, Lazy<Task<IFileSystem>> lazy)
+        => ((ICollection<KeyValuePair<string, Lazy<Task<IFileSystem>>>>)_sessions)
+            .Remove(new KeyValuePair<string, Lazy<Task<IFileSystem>>>(connectionId, lazy));
 
     private async Task<IFileSystem> ConnectCoreAsync(ConnectionProfile profile, string? passwordOverride,
         bool savePassword, CancellationToken cancellationToken,

@@ -824,7 +824,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             fs = await _services.FileSystems.ConnectAsync(profile, result.Password,
-                jumpPasswords: result.JumpPasswords).ConfigureAwait(true);
+                savePassword: result.SaveProfile, jumpPasswords: result.JumpPasswords).ConfigureAwait(true);
         }
         catch (Exception ex)
         {

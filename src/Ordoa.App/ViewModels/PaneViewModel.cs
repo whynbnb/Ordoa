@@ -1484,6 +1484,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 p.Protocol == protocol && string.Equals(p.Host, host, StringComparison.OrdinalIgnoreCase));
 
         ConnectionProfile? profile = saved;
+        var saveProfile = saved is not null;
         string? password = null;
         Dictionary<string, string>? jumpPasswords = null;
         if (profile is null)
@@ -1507,15 +1508,18 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             password = result.Password;
             jumpPasswords = result.JumpPasswords;
             if (result.SaveProfile)
+            {
                 await _services.FileSystems.SaveProfileAsync(profile, password,
                     jumpPasswords: result.JumpPasswords).ConfigureAwait(true);
+                saveProfile = true;
+            }
         }
 
         IFileSystem fs;
         try
         {
             fs = await _services.FileSystems.ConnectAsync(profile, password ?? uriPassword,
-                jumpPasswords: jumpPasswords).ConfigureAwait(true);
+                savePassword: saveProfile, jumpPasswords: jumpPasswords).ConfigureAwait(true);
         }
         catch (Exception ex)
         {
