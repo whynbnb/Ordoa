@@ -954,9 +954,21 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         if (_back.Count == 0)
             return;
         var target = _back[^1];
-        _back.RemoveAt(_back.Count - 1);
-        _forward.Add(new HistoryEntry(FileSystem, CurrentPath));
-        await NavigateCoreAsync(target.FileSystem, target.Path).ConfigureAwait(true);
+        IFileSystem? resolved = null;
+        try
+        {
+            resolved = await ResolveHistoryFileSystemAsync(target).ConfigureAwait(true);
+            _back.RemoveAt(_back.Count - 1);
+            _forward.Add(new HistoryEntry(FileSystem, CurrentPath));
+            await NavigateCoreAsync(resolved, target.Path).ConfigureAwait(true);
+            resolved = null;
+        }
+        catch (Exception ex)
+        {
+            if (resolved is ArchiveFileSystem archive && !ReferenceEquals(FileSystem, archive))
+                await archive.DisposeAsync().ConfigureAwait(true);
+            Toast(L10n.T("无法打开位置"), ex.Message, true);
+        }
     }
 
     [RelayCommand]
@@ -965,9 +977,33 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         if (_forward.Count == 0)
             return;
         var target = _forward[^1];
-        _forward.RemoveAt(_forward.Count - 1);
-        _back.Add(new HistoryEntry(FileSystem, CurrentPath));
-        await NavigateCoreAsync(target.FileSystem, target.Path).ConfigureAwait(true);
+        IFileSystem? resolved = null;
+        try
+        {
+            resolved = await ResolveHistoryFileSystemAsync(target).ConfigureAwait(true);
+            _forward.RemoveAt(_forward.Count - 1);
+            _back.Add(new HistoryEntry(FileSystem, CurrentPath));
+            await NavigateCoreAsync(resolved, target.Path).ConfigureAwait(true);
+            resolved = null;
+        }
+        catch (Exception ex)
+        {
+            if (resolved is ArchiveFileSystem archive && !ReferenceEquals(FileSystem, archive))
+                await archive.DisposeAsync().ConfigureAwait(true);
+            Toast(L10n.T("无法打开位置"), ex.Message, true);
+        }
+    }
+
+    private async Task<IFileSystem> ResolveHistoryFileSystemAsync(HistoryEntry entry)
+    {
+        if (entry.FileSystem is ArchiveFileSystem archive)
+        {
+            if (ReferenceEquals(archive, FileSystem))
+                return archive;
+            return await ArchiveFileSystem.OpenAsync(archive.ArchivePath, default, archive.Password)
+                .ConfigureAwait(true);
+        }
+        return entry.FileSystem;
     }
 
     [RelayCommand]
@@ -1081,9 +1117,15 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
     private async Task NavigateCoreAsync(IFileSystem fileSystem, string path)
     {
+        var previousFileSystem = FileSystem;
         CancelSearch();
         StopWatcher();
         FileSystem = fileSystem;
+        if (previousFileSystem is ArchiveFileSystem previousArchive &&
+            !ReferenceEquals(previousArchive, fileSystem))
+        {
+            await previousArchive.DisposeAsync().ConfigureAwait(true);
+        }
         CurrentPath = fileSystem.NormalizePath(path);
         FilterText = string.Empty;
         IsSearchActive = false;
@@ -1203,10 +1245,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             !ArchiveService.IsSupportedArchive(item.Name) || IsTrash)
             return;
 
+        ArchiveFileSystem? archive = null;
         try
         {
             IsLoading = true;
-            ArchiveFileSystem archive;
             try
             {
                 archive = await ArchiveFileSystem.OpenAsync(item.Path).ConfigureAwait(true);
@@ -1223,10 +1265,13 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 archive = await ArchiveFileSystem.OpenAsync(item.Path, default, password).ConfigureAwait(true);
             }
             await NavigateAsync(archive, "/").ConfigureAwait(true);
+            archive = null;
             Toast(L10n.T("已打开压缩包"), item.Name, false);
         }
         catch (Exception ex)
         {
+            if (archive is not null && !ReferenceEquals(FileSystem, archive))
+                await archive.DisposeAsync().ConfigureAwait(true);
             Toast(L10n.T("无法打开压缩包"), ex.Message, true);
         }
         finally
@@ -3905,6 +3950,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         _services.Settings.Changed -= OnSettingsChanged;
         _services.Clipboard.Changed -= OnClipboardChanged;
         _services.Tags.Changed -= OnTagsChanged;
+        if (FileSystem is ArchiveFileSystem archive)
+        {
+            try { archive.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { /* best effort */ }
+        }
     }
 
     private sealed record HistoryEntry(IFileSystem FileSystem, string Path);

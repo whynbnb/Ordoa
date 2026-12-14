@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text;
 using Ordoa.Core.FileSystems;
 using Ordoa.Core.Services;
@@ -300,6 +301,32 @@ public sealed class ArchiveFileSystemTests : IDisposable
         {
             await archive.DisposeAsync();
         }
+    }
+
+    [Fact]
+    public async Task DisposingArchiveRemovesExtractionCache()
+    {
+        var source = Path.Combine(_root, "cache-source");
+        Directory.CreateDirectory(source);
+        await File.WriteAllTextAsync(Path.Combine(source, "a.txt"), "cached");
+        var archivePath = Path.Combine(_root, "cache.zip");
+        await ArchiveService.CreateAsync([source], archivePath);
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(archivePath))))
+            .ToLowerInvariant()[..16];
+        var cacheRoot = Path.Combine(AppPaths.CacheDirectory, "archives");
+
+        var archive = await ArchiveFileSystem.OpenAsync(archivePath);
+        await using (var stream = await archive.OpenReadAsync("/cache-source/a.txt"))
+        {
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            Assert.Equal("cached", await reader.ReadToEndAsync());
+        }
+        Assert.Single(Directory.GetDirectories(cacheRoot, hash + "-*"));
+
+        await archive.DisposeAsync();
+
+        Assert.Empty(Directory.GetDirectories(cacheRoot, hash + "-*"));
     }
 
     private static void RunSevenZip(params string[] arguments)

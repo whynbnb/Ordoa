@@ -417,7 +417,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var pane = ActivePane;
         if (pane is null)
             return await CreateTabAsync(_services.FileSystems.Local, KnownFolders.DefaultStartupPath).ConfigureAwait(true);
-        return await CreateTabAsync(pane.FileSystem, pane.CurrentPath).ConfigureAwait(true);
+
+        IFileSystem fileSystem;
+        try
+        {
+            fileSystem = await OpenFreshFileSystemAsync(pane.FileSystem).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AddToast(L10n.T("无法打开标签页"), ex.Message, ToastKind.Error);
+            return await CreateTabAsync(_services.FileSystems.Local, KnownFolders.DefaultStartupPath).ConfigureAwait(true);
+        }
+        return await CreateTabAsync(fileSystem, pane.CurrentPath).ConfigureAwait(true);
+    }
+
+    private static async Task<IFileSystem> OpenFreshFileSystemAsync(IFileSystem fileSystem)
+    {
+        if (fileSystem is ArchiveFileSystem archive)
+        {
+            return await ArchiveFileSystem.OpenAsync(archive.ArchivePath, default, archive.Password)
+                .ConfigureAwait(true);
+        }
+        return fileSystem;
     }
 
     public void ActivateTab(TabViewModel tab)
@@ -463,7 +484,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         var closed = _closedTabs[^1];
         _closedTabs.RemoveAt(_closedTabs.Count - 1);
-        var tab = await CreateTabFromSessionAsync(closed.Tab, closed.Index, closed.FileSystems).ConfigureAwait(true);
+        var tab = await CreateTabFromSessionAsync(closed.Tab, closed.Index, closed.FileSystems,
+            closed.ArchivePasswords).ConfigureAwait(true);
         if (tab is null)
             return;
 
@@ -1586,22 +1608,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         var panes = tab.Panes.ToList();
         var state = SnapshotTab(tab);
-        _closedTabs.Add(new ClosedTabState(state, index, panes.Select(pane => pane.FileSystem).ToList()));
+        _closedTabs.Add(new ClosedTabState(state, index,
+            panes.Select(pane => pane.FileSystem).ToList(),
+            panes.Select(pane => (pane.FileSystem as ArchiveFileSystem)?.Password).ToList()));
         while (_closedTabs.Count > MaxClosedTabs)
             _closedTabs.RemoveAt(0);
     }
 
     private async Task<TabViewModel?> CreateTabFromSessionAsync(SessionTab tabState,
-        int insertAt, IReadOnlyList<IFileSystem>? fileSystems = null)
+        int insertAt, IReadOnlyList<IFileSystem>? fileSystems = null,
+        IReadOnlyList<string?>? archivePasswords = null)
     {
         var panes = new List<(IFileSystem Fs, string Path)>();
         for (var index = 0; index < tabState.Panes.Count; index++)
         {
             var paneState = tabState.Panes[index];
-            var fs = fileSystems is not null && index < fileSystems.Count &&
-                     (fileSystems[index].IsLocal || fileSystems[index] is ArchiveFileSystem)
+            var supplied = fileSystems is not null && index < fileSystems.Count
                 ? fileSystems[index]
-                : await ResolveSessionFileSystemAsync(paneState).ConfigureAwait(true);
+                : null;
+            var archivePassword = archivePasswords is not null && index < archivePasswords.Count
+                ? archivePasswords[index]
+                : null;
+            IFileSystem? fs;
+            if (supplied is not null && supplied.IsLocal && paneState.FileSystemId is "local" or "")
+                fs = supplied;
+            else
+                fs = await ResolveSessionFileSystemAsync(paneState, archivePassword).ConfigureAwait(true);
             if (fs is null)
                 continue;
             var path = string.IsNullOrWhiteSpace(paneState.Path) ? fs.RootPath : paneState.Path;
@@ -1691,7 +1723,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    private async Task<IFileSystem?> ResolveSessionFileSystemAsync(SessionPane pane)
+    private async Task<IFileSystem?> ResolveSessionFileSystemAsync(SessionPane pane, string? archivePassword = null)
     {
         if (pane.FileSystemId is "local" or "")
             return _services.FileSystems.Local;
@@ -1703,7 +1735,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return null;
             try
             {
-                return await ArchiveFileSystem.OpenAsync(pane.ArchivePath).ConfigureAwait(true);
+                return await ArchiveFileSystem.OpenAsync(pane.ArchivePath, default, archivePassword)
+                    .ConfigureAwait(true);
             }
             catch (Exception ex)
             {
@@ -2164,12 +2197,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private async void OnOpenInNewTabRequested(PaneViewModel pane, IFileSystem fileSystem, string path)
     {
+        ArchiveFileSystem? opened = null;
         try
         {
-            await CreateTabAsync(fileSystem, path, true).ConfigureAwait(true);
+            var target = fileSystem;
+            if (fileSystem is ArchiveFileSystem archive)
+            {
+                opened = await ArchiveFileSystem.OpenAsync(archive.ArchivePath, default, archive.Password)
+                    .ConfigureAwait(true);
+                target = opened;
+            }
+            await CreateTabAsync(target, path, true).ConfigureAwait(true);
+            opened = null;
         }
         catch (Exception ex)
         {
+            if (opened is not null)
+                await opened.DisposeAsync().ConfigureAwait(true);
             AddToast(L10n.T("无法打开标签页"), ex.Message, ToastKind.Error);
         }
     }
@@ -2460,5 +2504,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private sealed record ClosedTabState(
         SessionTab Tab,
         int Index,
-        IReadOnlyList<IFileSystem> FileSystems);
+        IReadOnlyList<IFileSystem> FileSystems,
+        IReadOnlyList<string?> ArchivePasswords);
 }

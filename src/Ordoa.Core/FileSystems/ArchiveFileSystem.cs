@@ -224,17 +224,20 @@ public sealed class ArchiveFileSystem : FileSystemBase
 
     public override ValueTask DisposeAsync()
     {
-        if (_disposed)
-            return ValueTask.CompletedTask;
-        _disposed = true;
-        try
+        lock (_extractLock)
         {
-            if (Directory.Exists(_tempRoot))
-                Directory.Delete(_tempRoot, true);
-        }
-        catch
-        {
-            // Temporary files can be cleaned up on the next launch.
+            if (_disposed)
+                return ValueTask.CompletedTask;
+            _disposed = true;
+            try
+            {
+                if (Directory.Exists(_tempRoot))
+                    Directory.Delete(_tempRoot, true);
+            }
+            catch
+            {
+                // Temporary files can be cleaned up on the next launch.
+            }
         }
         return ValueTask.CompletedTask;
     }

@@ -4,6 +4,8 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Ordoa.App.Services;
 using Ordoa.Core.FileSystems;
+using Ordoa.Core.Services;
+using Ordoa.Core.Util;
 
 namespace Ordoa.App.ViewModels;
 
@@ -103,6 +105,19 @@ public sealed partial class TabViewModel : ObservableObject, IDisposable
         {
             fileSystem = _services.FileSystems.Local;
             path = Ordoa.Core.Util.KnownFolders.DefaultStartupPath;
+        }
+        else if (fileSystem is ArchiveFileSystem archive)
+        {
+            try
+            {
+                fileSystem = await ArchiveFileSystem.OpenAsync(archive.ArchivePath, default, archive.Password)
+                    .ConfigureAwait(true);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("无法打开分屏", ex);
+                return;
+            }
         }
 
         var pane = new PaneViewModel(_services, fileSystem, path);
