@@ -53,13 +53,21 @@ public sealed class FolderCompareService
         leftRoot = leftFileSystem.NormalizePath(leftRoot);
         rightRoot = rightFileSystem.NormalizePath(rightRoot);
 
-        var left = await ScanAsync(leftFileSystem, leftRoot, options, cancellationToken).ConfigureAwait(false);
-        var right = await ScanAsync(rightFileSystem, rightRoot, options, cancellationToken).ConfigureAwait(false);
+        var comparer = leftFileSystem.IsCaseSensitive && rightFileSystem.IsCaseSensitive
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
+        var left = await ScanAsync(leftFileSystem, leftRoot, options, comparer, cancellationToken)
+            .ConfigureAwait(false);
+        var right = await ScanAsync(rightFileSystem, rightRoot, options, comparer, cancellationToken)
+            .ConfigureAwait(false);
 
         var keys = left.Keys.Concat(right.Keys)
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(key => key, StringComparer.Ordinal)
+            .Distinct(comparer)
+            .OrderBy(key => key, comparer)
             .ToList();
+        if (keys.Count > options.MaxEntries)
+            throw new InvalidOperationException(
+                L10n.Format("比较项目超过 {0} 个，请缩小范围后再试", options.MaxEntries));
 
         var result = new List<FolderCompareItem>(keys.Count);
         var differences = 0;
@@ -98,9 +106,9 @@ public sealed class FolderCompareService
 
     private static async Task<Dictionary<string, FileEntry>> ScanAsync(
         IFileSystem fileSystem, string root,
-        FolderCompareOptions options, CancellationToken cancellationToken)
+        FolderCompareOptions options, StringComparer comparer, CancellationToken cancellationToken)
     {
-        var entries = new Dictionary<string, FileEntry>(StringComparer.Ordinal);
+        var entries = new Dictionary<string, FileEntry>(comparer);
         var stack = new Stack<(string Path, string Prefix, int Depth)>();
         stack.Push((root, string.Empty, 0));
 
