@@ -267,6 +267,30 @@ public sealed class S3FileSystem : FileSystemBase
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
         await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        // S3 CopyObject can return HTTP 200 with an <Error> response body when
+        // the copy fails on the server side.
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(body))
+        {
+            try
+            {
+                var xml = XDocument.Parse(body);
+                if (string.Equals(xml.Root?.Name.LocalName, "Error", StringComparison.OrdinalIgnoreCase))
+                {
+                    var code = Value(xml.Root, "Code");
+                    var detail = Value(xml.Root, "Message");
+                    var message = detail.Length > 0 ? detail : code;
+                    throw new IOException(string.IsNullOrWhiteSpace(message)
+                        ? L10n.T("复制失败")
+                        : message);
+                }
+            }
+            catch (System.Xml.XmlException)
+            {
+                // A successful CopyObject normally returns XML; ignore other bodies.
+            }
+        }
     }
 
     public override Task SetModifiedAsync(string path, DateTimeOffset modified,
