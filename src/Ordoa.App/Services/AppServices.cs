@@ -185,7 +185,7 @@ public sealed class AppServices : IAsyncDisposable
             try
             {
                 await SearchIndex.EnsureReadyAsync(config).ConfigureAwait(false);
-                if (SearchIndex.NeedsRebuild)
+                if (Settings.Current.SearchIndexEnabled && SearchIndex.NeedsRebuild)
                     await SearchIndex.BuildAsync(config).ConfigureAwait(false);
             }
             catch (Exception ex)

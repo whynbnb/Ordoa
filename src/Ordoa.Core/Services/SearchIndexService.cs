@@ -75,6 +75,7 @@ public sealed class SearchIndexService : IDisposable
     private CancellationTokenSource? _buildCts;
     private StreamWriter? _deltaWriter;
     private bool _disposed;
+    private long _generation;
 
     public SearchIndexService(string? directory = null)
     {
@@ -93,9 +94,12 @@ public sealed class SearchIndexService : IDisposable
     public async Task<bool> EnsureReadyAsync(SearchIndexConfig config,
         IProgress<SearchIndexProgress>? progress = null, CancellationToken cancellationToken = default)
     {
+        var generation = Interlocked.Read(ref _generation);
         await _indexGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (_disposed || generation != Interlocked.Read(ref _generation))
+                return false;
             _config = config;
             _preparedExcludes = PrepareExcludes(config);
             StopWatching();
@@ -110,7 +114,7 @@ public sealed class SearchIndexService : IDisposable
 
             if (!TryLoadMetadata(config, out var metadata))
             {
-                await BuildCoreAsync(config, progress, cancellationToken).ConfigureAwait(false);
+                await BuildCoreAsync(config, generation, progress, cancellationToken).ConfigureAwait(false);
                 return IsReady;
             }
 
@@ -131,10 +135,13 @@ public sealed class SearchIndexService : IDisposable
     public async Task BuildAsync(SearchIndexConfig config,
         IProgress<SearchIndexProgress>? progress = null, CancellationToken cancellationToken = default)
     {
+        var generation = Interlocked.Read(ref _generation);
         await _indexGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await BuildCoreAsync(config, progress, cancellationToken).ConfigureAwait(false);
+            if (_disposed || generation != Interlocked.Read(ref _generation))
+                return;
+            await BuildCoreAsync(config, generation, progress, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -142,10 +149,10 @@ public sealed class SearchIndexService : IDisposable
         }
     }
 
-    private async Task BuildCoreAsync(SearchIndexConfig config,
+    private async Task BuildCoreAsync(SearchIndexConfig config, long generation,
         IProgress<SearchIndexProgress>? progress = null, CancellationToken cancellationToken = default)
     {
-        if (IsBuilding)
+        if (IsBuilding || _disposed || generation != Interlocked.Read(ref _generation))
             return;
 
         _buildCts?.Dispose();
@@ -158,6 +165,13 @@ public sealed class SearchIndexService : IDisposable
         StatusText = L10n.T("正在重建索引…");
         Changed?.Invoke();
         StopWatching();
+
+        void ThrowIfStopped()
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Interlocked.Read(ref _generation) != generation)
+                throw new OperationCanceledException();
+        }
 
         var temp = _directory + ".build-" + Guid.NewGuid().ToString("N");
         try
@@ -182,7 +196,7 @@ public sealed class SearchIndexService : IDisposable
 
                 foreach (var root in config.NormalizedRoots)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    ThrowIfStopped();
                     if (!System.IO.Directory.Exists(root))
                         continue;
 
@@ -190,7 +204,7 @@ public sealed class SearchIndexService : IDisposable
                     stack.Push(root);
                     while (stack.Count > 0)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
+                        ThrowIfStopped();
                         var current = stack.Pop();
                         IEnumerable<FileSystemInfo> children;
                         try
@@ -210,7 +224,7 @@ public sealed class SearchIndexService : IDisposable
 
                         foreach (var child in children)
                         {
-                            cancellationToken.ThrowIfCancellationRequested();
+                            ThrowIfStopped();
                             var name = child.Name;
                             if (name.Length == 0 || ShouldSkip(child.FullName, name))
                                 continue;
@@ -281,6 +295,7 @@ public sealed class SearchIndexService : IDisposable
                     Excludes = [.. config.NormalizedExcludes],
                 };
                 JsonFile.Save(Path.Combine(temp, MetadataFileName), metadata);
+                ThrowIfStopped();
 
                 SwapDirectories(temp);
                 EntryCount = count;
@@ -455,13 +470,28 @@ public sealed class SearchIndexService : IDisposable
 
     public void Stop()
     {
-        try { _buildCts?.Cancel(); } catch { /* ignore */ }
-        IsReady = false;
-        StopWatching();
+        Interlocked.Increment(ref _generation);
         lock (_sync)
-            CloseDeltaWriter();
-        StatusText = L10n.T("索引未启用");
-        Changed?.Invoke();
+        {
+            IsReady = false;
+            try { _buildCts?.Cancel(); } catch { /* ignore */ }
+        }
+        _indexGate.Wait();
+        try
+        {
+            StopWatching();
+            lock (_sync)
+            {
+                IsReady = false;
+                CloseDeltaWriter();
+            }
+            StatusText = L10n.T("索引未启用");
+            Changed?.Invoke();
+        }
+        finally
+        {
+            _indexGate.Release();
+        }
     }
 
     public void MarkNeedsRebuild()
@@ -475,6 +505,8 @@ public sealed class SearchIndexService : IDisposable
     {
         lock (_sync)
         {
+            if (_disposed || !IsReady)
+                return;
             _delta[entry.Path] = entry;
             if (_delta.Count > MaxDeltaEntries)
             {
@@ -911,12 +943,32 @@ public sealed class SearchIndexService : IDisposable
 
     public void Dispose()
     {
-        _disposed = true;
-        StopWatching();
         lock (_sync)
-            CloseDeltaWriter();
-        try { _buildCts?.Cancel(); } catch { /* ignore */ }
-        try { _buildCts?.Dispose(); } catch { /* ignore */ }
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            IsReady = false;
+            try { _buildCts?.Cancel(); } catch { /* ignore */ }
+        }
+        Interlocked.Increment(ref _generation);
+        _indexGate.Wait();
+        try
+        {
+            StopWatching();
+            lock (_sync)
+            {
+                IsReady = false;
+                CloseDeltaWriter();
+                try { _buildCts?.Cancel(); } catch { /* ignore */ }
+                try { _buildCts?.Dispose(); } catch { /* ignore */ }
+                _buildCts = null;
+            }
+        }
+        finally
+        {
+            _indexGate.Release();
+        }
     }
 
     private readonly record struct PreparedExclude(string Raw, string? FullPath, bool IsGlob);

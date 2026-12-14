@@ -80,6 +80,18 @@ public sealed class SearchIndexTests : IDisposable
     }
 
     [Fact]
+    public async Task Stop_DisablesReadyIndex()
+    {
+        await _service.BuildAsync(Config());
+        Assert.True(_service.IsReady);
+
+        _service.Stop();
+
+        Assert.False(_service.IsReady);
+        Assert.Empty(await CollectAsync("alpha"));
+    }
+
+    [Fact]
     public async Task Search_FallsBackForContentQueries()
     {
         await _service.BuildAsync(Config());
