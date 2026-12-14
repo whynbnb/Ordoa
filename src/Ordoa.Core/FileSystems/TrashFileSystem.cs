@@ -10,7 +10,7 @@ public sealed class TrashFileSystem : FileSystemBase
 {
     private readonly TrashService _trash;
 
-    public TrashFileSystem(TrashService trash) : base("trash", "trash", L10n.T(L10n.T("回收站")))
+    public TrashFileSystem(TrashService trash) : base("trash", "trash", L10n.T("回收站"))
     {
         _trash = trash;
     }
@@ -22,9 +22,9 @@ public sealed class TrashFileSystem : FileSystemBase
 
     public TrashService Trash => _trash;
 
-    public override bool IsRoot(string path) => true;
+    public override bool IsRoot(string path) => path is "/" or "";
 
-    public override string GetDisplayPath(string path) => L10n.T(L10n.T("回收站"));
+    public override string GetDisplayPath(string path) => L10n.T("回收站");
 
     public override async Task<IReadOnlyList<FileEntry>> ListAsync(string path, CancellationToken cancellationToken = default)
     {
@@ -41,8 +41,12 @@ public sealed class TrashFileSystem : FileSystemBase
     public override async Task<bool> ExistsAsync(string path, CancellationToken cancellationToken = default)
         => await GetEntryAsync(path, cancellationToken).ConfigureAwait(false) is not null;
 
-    public override Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken = default)
-        => Task.FromResult<Stream>(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+    public override async Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken = default)
+    {
+        var entry = await GetEntryAsync(path, cancellationToken).ConfigureAwait(false)
+            ?? throw new FileNotFoundException(L10n.T("项目已不存在"), path);
+        return new FileStream(entry.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    }
 
     public override Task<Stream> OpenWriteAsync(string path, bool overwrite, long? expectedLength = null,
         CancellationToken cancellationToken = default)
@@ -52,7 +56,11 @@ public sealed class TrashFileSystem : FileSystemBase
         => throw new NotSupportedException(L10n.T("回收站不支持新建文件夹"));
 
     public override async Task DeleteAsync(string path, bool recursive, CancellationToken cancellationToken = default)
-        => await _trash.DeletePermanentlyAsync(path, cancellationToken).ConfigureAwait(false);
+    {
+        var entry = await GetEntryAsync(path, cancellationToken).ConfigureAwait(false)
+            ?? throw new FileNotFoundException(L10n.T("项目已不存在"), path);
+        await _trash.DeletePermanentlyAsync(entry.Path, cancellationToken).ConfigureAwait(false);
+    }
 
     public override Task MoveAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
         => throw new NotSupportedException(L10n.T("回收站不支持移动"));
