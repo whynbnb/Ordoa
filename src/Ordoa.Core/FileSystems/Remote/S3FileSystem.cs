@@ -522,6 +522,7 @@ public sealed class S3FileSystem : FileSystemBase
         private readonly CancellationToken _cancellationToken;
         private readonly FileStream _inner;
         private bool _uploaded;
+        private bool _disposed;
 
         public S3UploadStream(S3FileSystem owner, string key, string path, CancellationToken cancellationToken)
         {
@@ -549,13 +550,17 @@ public sealed class S3FileSystem : FileSystemBase
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
+            if (disposing && !_disposed)
             {
+                _disposed = true;
                 try
                 {
                     _inner.Dispose();
                     if (!_uploaded)
+                    {
+                        _uploaded = true;
                         _owner.UploadFileAsync(_key, _path, _cancellationToken).GetAwaiter().GetResult();
+                    }
                 }
                 finally
                 {
@@ -567,6 +572,9 @@ public sealed class S3FileSystem : FileSystemBase
 
         public override async ValueTask DisposeAsync()
         {
+            if (_disposed)
+                return;
+            _disposed = true;
             try
             {
                 await _inner.DisposeAsync().ConfigureAwait(false);
