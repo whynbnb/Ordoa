@@ -464,17 +464,7 @@ public sealed class FileOperationService : IDisposable
             _post(() => Operations.Insert(0, item));
 
         _gate.SetLimit(_settings?.Current.TransferConcurrency ?? 1);
-        _queue.Writer.TryWrite(new Job(item, async token =>
-        {
-            try
-            {
-                await work(token).ConfigureAwait(false);
-            }
-            finally
-            {
-                _journal?.Remove(item.JournalId ?? item.Id);
-            }
-        }));
+        _queue.Writer.TryWrite(new Job(item, work));
     }
 
     private async Task ProcessLoopAsync()
@@ -509,6 +499,8 @@ public sealed class FileOperationService : IDisposable
         var item = job.Item;
         if (item.Token.IsCancellationRequested)
         {
+            if (!_shutdown.IsCancellationRequested)
+                _journal?.Remove(item.JournalId ?? item.Id);
             SetState(item, OperationState.Cancelled);
             item.DisposeToken();
             RaiseFinished(item);
@@ -535,6 +527,14 @@ public sealed class FileOperationService : IDisposable
         }
         finally
         {
+            // Keep unfinished transfers in the journal when the app is
+            // shutting down so the next launch can resume them. Explicit user
+            // cancellation and finished/failed operations clear the record.
+            if (!_shutdown.IsCancellationRequested ||
+                item.LogicalState is OperationState.Completed or OperationState.Failed)
+            {
+                _journal?.Remove(item.JournalId ?? item.Id);
+            }
             item.DisposeToken();
             RaiseFinished(item);
         }
