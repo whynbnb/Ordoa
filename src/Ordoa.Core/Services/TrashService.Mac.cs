@@ -291,20 +291,44 @@ public sealed partial class TrashService
         // It is not blocked by the TCC protection around ~/.Trash.
         if (File.Exists(MacTrashTool))
         {
+            HashSet<string>? entriesBefore = null;
+            try
+            {
+                if (Directory.Exists(HomeTrashDirectory))
+                {
+                    entriesBefore = Directory.EnumerateFileSystemEntries(HomeTrashDirectory)
+                        .ToHashSet(StringComparer.Ordinal);
+                }
+            }
+            catch { /* Trash may be protected; fall back to output parsing */ }
+
             var result = await RunMacProcessAsync(MacTrashTool, ["-v", "-s", path], cancellationToken)
                 .ConfigureAwait(false);
             if (result.ExitCode == 0)
             {
                 var destination = ParseTrashToolDestination(result.StandardOutput);
+                if (string.IsNullOrEmpty(destination) && entriesBefore is not null)
+                {
+                    try
+                    {
+                        destination = Directory.EnumerateFileSystemEntries(HomeTrashDirectory)
+                            .Where(entry => !entriesBefore.Contains(entry))
+                            .OrderByDescending(entry => Directory.Exists(entry)
+                                ? Directory.GetLastWriteTimeUtc(entry)
+                                : File.GetLastWriteTimeUtc(entry))
+                            .FirstOrDefault();
+                    }
+                    catch { /* handled below */ }
+                }
+
                 if (!string.IsNullOrEmpty(destination))
                     return destination;
+                throw new IOException(L10n.T("无法定位移入回收站的项目"));
             }
-            else
-            {
-                toolError = string.IsNullOrWhiteSpace(result.StandardError)
-                    ? L10n.T("无法移到系统回收站")
-                    : result.StandardError.Trim();
-            }
+
+            toolError = string.IsNullOrWhiteSpace(result.StandardError)
+                ? L10n.T("无法移到系统回收站")
+                : result.StandardError.Trim();
         }
 
         // Older macOS versions have no /usr/bin/trash helper. A direct move
