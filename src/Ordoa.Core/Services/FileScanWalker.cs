@@ -50,27 +50,71 @@ public static class FileScanWalker
             cancellationToken.ThrowIfCancellationRequested();
             var directory = pending.Pop();
 
-            foreach (var file in GetFiles(directory))
+            using (var files = OpenEnumerator(directory, directories: false))
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                long size;
-                try
+                if (files is not null)
                 {
-                    size = new FileInfo(file).Length;
-                }
-                catch
-                {
-                    continue;
-                }
+                    while (TryMoveNext(files, out var file))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        long size;
+                        try
+                        {
+                            size = new FileInfo(file).Length;
+                        }
+                        catch
+                        {
+                            continue;
+                        }
 
-                yield return new FileScanEntry(file, size);
+                        yield return new FileScanEntry(file, size);
+                    }
+                }
             }
 
-            foreach (var child in GetDirectories(directory))
+            using var children = OpenEnumerator(directory, directories: true);
+            if (children is not null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                pending.Push(child);
+                while (TryMoveNext(children, out var child))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    pending.Push(child);
+                }
             }
         }
+    }
+
+    private static IEnumerator<string>? OpenEnumerator(string directory, bool directories)
+    {
+        try
+        {
+            var sequence = directories
+                ? Directory.EnumerateDirectories(directory, "*", Options)
+                : Directory.EnumerateFiles(directory, "*", Options);
+            return sequence.GetEnumerator();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool TryMoveNext(IEnumerator<string> enumerator, out string value)
+    {
+        try
+        {
+            if (enumerator.MoveNext())
+            {
+                value = enumerator.Current;
+                return true;
+            }
+        }
+        catch
+        {
+            // Treat a directory that disappears or becomes inaccessible as empty.
+        }
+
+        value = string.Empty;
+        return false;
     }
 }
