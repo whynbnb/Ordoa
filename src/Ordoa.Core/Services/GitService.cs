@@ -30,7 +30,8 @@ public sealed record GitFileChange(
 {
     public bool IsUntracked => IndexStatus == '?' && WorkTreeStatus == '?';
     public bool IsConflicted => IndexStatus == 'U' || WorkTreeStatus == 'U' ||
-                                IndexStatus == 'A' && WorkTreeStatus == 'A';
+                                IndexStatus == 'A' && WorkTreeStatus == 'A' ||
+                                IndexStatus == 'D' && WorkTreeStatus == 'D';
     public bool IsStaged => !IsUntracked && IndexStatus is not ('.' or ' ');
     public bool IsUnstaged => !IsUntracked && WorkTreeStatus is not ('.' or ' ');
     public bool IsDeleted => IndexStatus == 'D' || WorkTreeStatus == 'D';
