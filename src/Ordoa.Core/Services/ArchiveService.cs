@@ -387,7 +387,16 @@ public static class ArchiveService
         using var archive = ZipEncodingHelper.OpenRead(archivePath);
         var destinationFull = Path.GetFullPath(destination);
         var total = archive.Entries.Count;
+        long totalBytes = 0;
+        foreach (var entry in archive.Entries)
+        {
+            if (!IsSelected(entry.FullName, selection) ||
+                entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
+                continue;
+            totalBytes += entry.Length;
+        }
         var processed = 0;
+        long doneBytes = 0;
 
         foreach (var entry in archive.Entries)
         {
@@ -411,9 +420,14 @@ public static class ArchiveService
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             using var source = entry.Open();
             using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None);
-            CopyWithProgress(source, output, _ => { }, cancellationToken);
+            var entryName = entry.FullName;
+            CopyWithProgress(source, output, chunk =>
+            {
+                doneBytes += chunk;
+                progress?.Report(new ArchiveProgress(processed, total, doneBytes, totalBytes, entryName));
+            }, cancellationToken);
             try { File.SetLastWriteTimeUtc(target, entry.LastWriteTime.UtcDateTime); } catch { /* ignore */ }
-            progress?.Report(new ArchiveProgress(processed, total, 0, 0, entry.FullName));
+            progress?.Report(new ArchiveProgress(processed, total, doneBytes, totalBytes, entryName));
         }
     }
 
@@ -425,9 +439,13 @@ public static class ArchiveService
         Stream sourceStream = gzip ? new GZipStream(file, CompressionMode.Decompress, leaveOpen: true) : file;
         try
         {
+            var (totalEntries, totalBytes) = progress is null
+                ? (0, 0L)
+                : MeasureTar(archivePath, gzip, selection, cancellationToken);
             using var reader = new TarReader(sourceStream, leaveOpen: true);
             var destinationFull = Path.GetFullPath(destination);
             var processed = 0;
+            long doneBytes = 0;
 
             TarEntry? entry;
             while ((entry = reader.GetNextEntry()) is not null)
@@ -460,15 +478,62 @@ public static class ArchiveService
 
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None);
-                CopyWithProgress(entry.DataStream, output, _ => { }, cancellationToken);
+                var entryName = entry.Name;
+                CopyWithProgress(entry.DataStream, output, chunk =>
+                {
+                    doneBytes += chunk;
+                    progress?.Report(new ArchiveProgress(processed, totalEntries, doneBytes, totalBytes, entryName));
+                }, cancellationToken);
                 try { File.SetLastWriteTimeUtc(target, entry.ModificationTime.UtcDateTime); } catch { /* ignore */ }
-                progress?.Report(new ArchiveProgress(processed, 0, 0, 0, entry.Name));
+                progress?.Report(new ArchiveProgress(processed, totalEntries, doneBytes, totalBytes, entryName));
             }
         }
         finally
         {
             if (gzip)
                 sourceStream.Dispose();
+        }
+    }
+
+    private static (int TotalEntries, long TotalBytes) MeasureTar(string archivePath, bool gzip,
+        IReadOnlyList<string>? selection, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var file = new FileStream(archivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Stream source = gzip ? new GZipStream(file, CompressionMode.Decompress, leaveOpen: true) : file;
+            try
+            {
+                using var reader = new TarReader(source, leaveOpen: true);
+                var entries = 0;
+                long bytes = 0;
+                TarEntry? entry;
+                while ((entry = reader.GetNextEntry()) is not null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    entries++;
+                    if (!IsSelected(entry.Name, selection) ||
+                        entry.EntryType is TarEntryType.Directory or TarEntryType.SymbolicLink or
+                            TarEntryType.HardLink ||
+                        entry.DataStream is null)
+                        continue;
+                    bytes += entry.Length;
+                }
+                return (entries, bytes);
+            }
+            finally
+            {
+                if (gzip)
+                    source.Dispose();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            return (0, 0);
         }
     }
 

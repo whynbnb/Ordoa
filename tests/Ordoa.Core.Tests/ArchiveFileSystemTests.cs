@@ -331,6 +331,30 @@ public sealed class ArchiveFileSystemTests : IDisposable
         Assert.Empty(Directory.GetDirectories(cacheRoot, hash + "-*"));
     }
 
+    [Theory]
+    [InlineData(".zip")]
+    [InlineData(".tar")]
+    public async Task ExtractionReportsByteProgress(string extension)
+    {
+        var payload = new byte[300 * 1024];
+        Array.Fill(payload, (byte)0x5A);
+        var source = Path.Combine(_root, "progress" + extension + ".bin");
+        await File.WriteAllBytesAsync(source, payload);
+        var archivePath = Path.Combine(_root, "progress" + extension);
+        await ArchiveService.CreateAsync([source], archivePath);
+
+        var progress = new RecordingProgress<ArchiveProgress>();
+        var output = Path.Combine(_root, "progress-out" + extension);
+        await ArchiveService.ExtractAsync(archivePath, output, createSubfolder: false, progress: progress);
+
+        Assert.NotEmpty(progress.Values);
+        Assert.Contains(progress.Values, value => value.BytesProcessed > 0);
+        var final = progress.Values[^1];
+        Assert.Equal(payload.Length, final.BytesProcessed);
+        Assert.Equal(payload.Length, final.TotalBytes);
+        Assert.Equal(payload, await File.ReadAllBytesAsync(Path.Combine(output, "progress" + extension + ".bin")));
+    }
+
     [Fact]
     public async Task EncryptedZipUsesPasswordFlowOrRequiresSevenZip()
     {
@@ -437,6 +461,13 @@ public sealed class ArchiveFileSystemTests : IDisposable
             DataStream = new MemoryStream(Encoding.UTF8.GetBytes(content)),
         };
         writer.WriteEntry(entry);
+    }
+
+    private sealed class RecordingProgress<T> : IProgress<T>
+    {
+        public List<T> Values { get; } = [];
+
+        public void Report(T value) => Values.Add(value);
     }
 
     private static void RunSevenZip(params string[] arguments)
