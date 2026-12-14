@@ -20,19 +20,7 @@ public sealed partial class TrashService
             if (!File.Exists(path) && !Directory.Exists(path))
                 throw new FileNotFoundException(L10n.T("要删除的项目不存在"), path);
 
-            var isDirectory = Directory.Exists(path);
-            long size = 0;
-            DateTimeOffset modified = DateTimeOffset.Now;
-            if (!isDirectory)
-            {
-                try
-                {
-                    var info = new FileInfo(path);
-                    size = info.Length;
-                    modified = info.LastWriteTimeUtc;
-                }
-                catch { /* metadata is best effort */ }
-            }
+            var startedAt = DateTimeOffset.Now;
 
             // MoveHere goes through the shell's recycle-bin folder, which is
             // the most reliable way to let Explorer create the $I/$R pair.
@@ -72,24 +60,35 @@ public sealed partial class TrashService
             if (File.Exists(path) || Directory.Exists(path))
                 throw new IOException(L10n.T("无法移到系统回收站"));
 
-            var found = ReadWindowsEntries(CancellationToken.None)
-                .FirstOrDefault(entry => string.Equals(entry.OriginalPath, path,
-                    StringComparison.OrdinalIgnoreCase));
-            if (found is not null)
-                return found;
-
-            var entry = new FileEntry
+            var originalName = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar));
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            while (true)
             {
-                Name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)),
-                Path = path,
-                Kind = isDirectory ? EntryKind.Directory : EntryKind.File,
-                Size = size,
-                Modified = modified,
-                DeletedAt = DateTimeOffset.Now,
-                OriginalPath = path,
-            };
-            return new TrashEntry(entry, WindowsLocation, path, string.Empty, path,
-                entry.DeletedAt ?? DateTimeOffset.Now);
+                cancellationToken.ThrowIfCancellationRequested();
+                var entries = ReadWindowsEntries(CancellationToken.None);
+                var found = entries.FirstOrDefault(entry => SameWindowsPath(entry.OriginalPath, path));
+                if (found is not null)
+                    return found;
+
+                found = entries
+                    .Where(entry => entry.DeletedAt >= startedAt.AddSeconds(-2) &&
+                                    string.Equals(entry.Entry.Name, originalName,
+                                        StringComparison.OrdinalIgnoreCase) &&
+                                    (File.Exists(entry.TrashPath) || Directory.Exists(entry.TrashPath)))
+                    .OrderByDescending(entry => entry.DeletedAt)
+                    .FirstOrDefault();
+                if (found is not null)
+                    return found;
+
+                if (DateTime.UtcNow >= deadline)
+                    break;
+                Thread.Sleep(150);
+            }
+
+            // The shell moved the item, but the recycle-bin metadata could not
+            // be matched. Never return the original (now missing) path as the
+            // TrashPath; callers would base later restore/delete on it.
+            throw new IOException(L10n.T("无法定位移入回收站的项目"));
         }, cancellationToken);
     }
 
@@ -381,6 +380,23 @@ public sealed partial class TrashService
         return result.OrderByDescending(entry => entry.DeletedAt).ToList();
     }
 
+    private static bool SameWindowsPath(string? left, string? right)
+    {
+        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+            return false;
+        try
+        {
+            return string.Equals(
+                Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private Task<string> RestoreWindowsEntryAsync(TrashEntry entry, CancellationToken cancellationToken)
         => RestoreWindowsEntryCoreAsync(entry.TrashPath, entry.OriginalPath, cancellationToken);
 
@@ -393,6 +409,9 @@ public sealed partial class TrashService
         return RunStaAsync(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(trashPath))
+                throw new FileNotFoundException(L10n.T("无法定位移入回收站的项目"));
+
             var original = knownOriginalPath;
             if (string.IsNullOrWhiteSpace(original))
             {
@@ -410,6 +429,27 @@ public sealed partial class TrashService
                 (File.Exists(destination) || Directory.Exists(destination)))
                 return destination;
 
+            var hadOriginal = !string.IsNullOrWhiteSpace(original) &&
+                              (File.Exists(original) || Directory.Exists(original));
+            HashSet<string>? siblingsBefore = null;
+            if (!string.IsNullOrWhiteSpace(original) &&
+                !string.IsNullOrWhiteSpace(Path.GetDirectoryName(original)))
+            {
+                try
+                {
+                    var parent = Path.GetDirectoryName(original);
+                    if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent))
+                    {
+                        siblingsBefore = Directory.EnumerateFileSystemEntries(parent)
+                            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    }
+                }
+                catch
+                {
+                    // Best effort snapshot for resolving a shell-restored name.
+                }
+            }
+
             // Direct moves can be denied by ACLs on the recycle-bin folder.
             // Fall back to the shell's own Restore verb.
             RestoreViaShellVerb(trashPath);
@@ -420,8 +460,11 @@ public sealed partial class TrashService
 
             if (!string.IsNullOrWhiteSpace(original))
             {
-                WaitForWindowsPath(original, TimeSpan.FromSeconds(2));
-                return original;
+                var restored = WaitForWindowsRestoredPath(original, hadOriginal, siblingsBefore,
+                    TimeSpan.FromSeconds(2));
+                if (!string.IsNullOrEmpty(restored))
+                    return restored;
+                return string.Empty;
             }
 
             // The shell restored the item but no original path metadata was
@@ -544,13 +587,47 @@ public sealed partial class TrashService
                name.Contains("恢复", StringComparison.Ordinal);
     }
 
-    private static void WaitForWindowsPath(string path, TimeSpan timeout)
+    private static string WaitForWindowsRestoredPath(string original, bool hadOriginal,
+        HashSet<string>? siblingsBefore, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
+        while (true)
         {
-            if (File.Exists(path) || Directory.Exists(path))
-                return;
+            if (!hadOriginal && (File.Exists(original) || Directory.Exists(original)))
+                return original;
+
+            if (siblingsBefore is not null)
+            {
+                try
+                {
+                    var parent = Path.GetDirectoryName(original);
+                    if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent))
+                    {
+                        var added = Directory.EnumerateFileSystemEntries(parent)
+                            .Where(path => !siblingsBefore.Contains(path))
+                            .ToList();
+                        if (added.Count == 1)
+                            return added[0];
+                        if (added.Count > 1)
+                        {
+                            var stem = Path.GetFileNameWithoutExtension(original);
+                            var matching = added
+                                .Where(path => Path.GetFileName(path)
+                                    .StartsWith(stem, StringComparison.OrdinalIgnoreCase))
+                                .ToList();
+                            if (matching.Count == 1)
+                                return matching[0];
+                        }
+                    }
+                }
+                catch
+                {
+                    // Keep polling until the timeout expires.
+                }
+            }
+
+            if (DateTime.UtcNow >= deadline)
+                return string.Empty;
             Thread.Sleep(100);
         }
     }
