@@ -64,7 +64,20 @@ public sealed class ArchiveFileSystem : FileSystemBase
                 _entryNames.Clear();
                 _extracted.Clear();
                 _hasEncryptedEntries = false;
-                BuildIndex(cancellationToken);
+                try
+                {
+                    BuildIndex(cancellationToken);
+                }
+                catch
+                {
+                    try
+                    {
+                        if (Directory.Exists(_tempRoot))
+                            Directory.Delete(_tempRoot, true);
+                    }
+                    catch { /* best effort */ }
+                    throw;
+                }
             }
         }, cancellationToken);
     }
@@ -118,13 +131,21 @@ public sealed class ArchiveFileSystem : FileSystemBase
                 throw new NotSupportedException(L10n.T("需要安装 xz 命令行工具才能读取 tar.xz"));
 
             var fileSystem = new ArchiveFileSystem(Path.GetFullPath(archivePath), format, password);
-            fileSystem.BuildIndex(cancellationToken);
-            if (fileSystem._hasEncryptedEntries && string.IsNullOrEmpty(password) &&
-                format is ArchiveFormat.SevenZip or ArchiveFormat.Rar)
+            try
             {
-                throw new ArchivePasswordRequiredException(Path.GetFullPath(archivePath));
+                fileSystem.BuildIndex(cancellationToken);
+                if (fileSystem._hasEncryptedEntries && string.IsNullOrEmpty(password) &&
+                    format is ArchiveFormat.SevenZip or ArchiveFormat.Rar)
+                {
+                    throw new ArchivePasswordRequiredException(Path.GetFullPath(archivePath));
+                }
+                return fileSystem;
             }
-            return fileSystem;
+            catch
+            {
+                try { fileSystem.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { /* ignore */ }
+                throw;
+            }
         }, cancellationToken);
     }
 
