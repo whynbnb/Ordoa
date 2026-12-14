@@ -126,7 +126,8 @@ public static class FileCompareService
 
         try
         {
-            using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8,
+            using var reader = new StreamReader(new MemoryStream(bytes),
+                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true),
                 detectEncodingFromByteOrderMarks: true, bufferSize: 4096, leaveOpen: false);
             return reader.ReadToEnd();
         }
