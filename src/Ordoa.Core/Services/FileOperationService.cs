@@ -614,9 +614,9 @@ public sealed class FileOperationService : IDisposable
                 {
                     try
                     {
-                        if (plan.DeleteExisting)
-                            await destinationFileSystem.DeleteAsync(plan.Destination, true, cancellationToken).ConfigureAwait(false);
-                        await source.FileSystem.MoveAsync(source.Path, plan.Destination, cancellationToken).ConfigureAwait(false);
+                        await MoveWithReplacementAsync(source.FileSystem, source.Path, destinationFileSystem,
+                            plan.Destination, plan.DeleteExisting, source.IsDirectory, cancellationToken)
+                            .ConfigureAwait(false);
                         var movedEntry = source.IsDirectory
                             ? await TryGetEntryAsync(destinationFileSystem, plan.Destination, cancellationToken)
                                 .ConfigureAwait(false)
@@ -688,165 +688,236 @@ public sealed class FileOperationService : IDisposable
         CancellationToken cancellationToken)
     {
         var hadError = false;
-
-        if (plan.DeleteExisting)
-            await destinationFileSystem.DeleteAsync(plan.Destination, true, cancellationToken).ConfigureAwait(false);
-
-        if (!await destinationFileSystem.ExistsAsync(plan.Destination, cancellationToken).ConfigureAwait(false))
-            await destinationFileSystem.CreateDirectoryAsync(plan.Destination, cancellationToken).ConfigureAwait(false);
-
-        IReadOnlyList<FileEntry> children;
-        try
+        var destinationExisted = await destinationFileSystem
+            .ExistsAsync(plan.Destination, cancellationToken).ConfigureAwait(false);
+        string? backupPath = null;
+        var createdDestination = false;
+        if (plan.DeleteExisting && destinationExisted)
         {
-            children = await source.FileSystem.ListAsync(source.Path, cancellationToken).ConfigureAwait(false);
+            backupPath = CreateTempSiblingPath(destinationFileSystem, plan.Destination);
+            await destinationFileSystem.MoveAsync(plan.Destination, backupPath, cancellationToken)
+                .ConfigureAwait(false);
         }
-        catch (Exception ex)
+
+        async Task<bool> RollbackAsync()
         {
-            Log.Warn($"读取目录失败: {source.Path}", ex);
-            tracker.FailSource();
-            tracker.FailTransfer(source, destinationFileSystem.GetParent(plan.Destination), ex.Message);
+            if ((createdDestination || backupPath is not null) &&
+                await TryGetEntryAsync(destinationFileSystem, plan.Destination, CancellationToken.None)
+                    .ConfigureAwait(false) is not null)
+            {
+                try
+                {
+                    await destinationFileSystem.DeleteAsync(plan.Destination, true, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch { /* best effort cleanup */ }
+            }
+
+            if (backupPath is not null)
+            {
+                try
+                {
+                    await destinationFileSystem.MoveAsync(backupPath, plan.Destination, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"恢复被替换的目标文件夹失败: {plan.Destination}", ex);
+                }
+            }
+
             return true;
         }
 
-        foreach (var child in children)
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await tracker.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
-            var childSource = new OperationSource(source.FileSystem, child);
+            if (!await destinationFileSystem.ExistsAsync(plan.Destination, cancellationToken).ConfigureAwait(false))
+            {
+                await destinationFileSystem.CreateDirectoryAsync(plan.Destination, cancellationToken)
+                    .ConfigureAwait(false);
+                createdDestination = true;
+            }
+
+            IReadOnlyList<FileEntry> children;
             try
             {
-                var childPlan = await PlanDestinationAsync(childSource, child.Name, destinationFileSystem,
-                    plan.Destination, conflictContext, cancellationToken).ConfigureAwait(false);
-                if (childPlan.Skip)
-                    continue;
+                children = await source.FileSystem.ListAsync(source.Path, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"读取目录失败: {source.Path}", ex);
+                tracker.FailSource();
+                tracker.FailTransfer(source, destinationFileSystem.GetParent(plan.Destination), ex.Message);
+                return await RollbackAsync().ConfigureAwait(false);
+            }
 
-                if (child.IsDirectory && !child.IsSymlink)
+            foreach (var child in children)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await tracker.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+                var childSource = new OperationSource(source.FileSystem, child);
+                try
                 {
-                    var childHadError = await CopyDirectoryAsync(childSource, childPlan, destinationFileSystem, tracker,
-                        conflictContext, cancellationToken).ConfigureAwait(false);
-                    hadError |= childHadError;
+                    var childPlan = await PlanDestinationAsync(childSource, child.Name, destinationFileSystem,
+                        plan.Destination, conflictContext, cancellationToken).ConfigureAwait(false);
+                    if (childPlan.Skip)
+                        continue;
+
+                    if (child.IsDirectory && !child.IsSymlink)
+                    {
+                        var childHadError = await CopyDirectoryAsync(childSource, childPlan, destinationFileSystem,
+                            tracker, conflictContext, cancellationToken).ConfigureAwait(false);
+                        hadError |= childHadError;
+                    }
+                    else if (child.IsDirectory && child.IsSymlink &&
+                             (!source.FileSystem.IsLocal || !destinationFileSystem.IsLocal))
+                    {
+                        hadError = true;
+                        tracker.FailSource();
+                        Log.Warn($"跳过远程符号链接目录: {child.Path}");
+                    }
+                    else
+                    {
+                        await CopyFileAsync(childSource, childPlan, destinationFileSystem, tracker, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
                 }
-                else if (child.IsDirectory && child.IsSymlink &&
-                         (!source.FileSystem.IsLocal || !destinationFileSystem.IsLocal))
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
                 {
                     hadError = true;
                     tracker.FailSource();
-                    Log.Warn($"跳过远程符号链接目录: {child.Path}");
-                }
-                else
-                {
-                    await CopyFileAsync(childSource, childPlan, destinationFileSystem, tracker, cancellationToken)
-                        .ConfigureAwait(false);
+                    tracker.FailTransfer(childSource, plan.Destination, ex.Message);
+                    Log.Warn($"复制子项目失败: {child.Path}", ex);
                 }
             }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                hadError = true;
-                tracker.FailSource();
-                tracker.FailTransfer(childSource, plan.Destination, ex.Message);
-                Log.Warn($"复制子项目失败: {child.Path}", ex);
-            }
-        }
 
-        return hadError;
+            if (hadError)
+                return await RollbackAsync().ConfigureAwait(false);
+
+            if (backupPath is not null)
+                await DeleteTempBestEffortAsync(destinationFileSystem, backupPath).ConfigureAwait(false);
+            return false;
+        }
+        catch
+        {
+            await RollbackAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     private async Task CopyFileAsync(OperationSource source, DestinationPlan plan, IFileSystem destinationFileSystem,
         JobTracker tracker, CancellationToken cancellationToken)
     {
         tracker.StartItem(source.Name);
-        if (plan.DeleteExisting)
-            await destinationFileSystem.DeleteAsync(plan.Destination, true, cancellationToken).ConfigureAwait(false);
-
         if (source.Entry.IsSymlink && source.FileSystem.IsLocal && destinationFileSystem.IsLocal &&
             !string.IsNullOrEmpty(source.Entry.LinkTarget))
         {
+            var linkTemp = CreateTempSiblingPath(destinationFileSystem, plan.Destination);
             try
             {
                 if (source.IsDirectory)
-                    Directory.CreateSymbolicLink(plan.Destination, source.Entry.LinkTarget);
+                    Directory.CreateSymbolicLink(linkTemp, source.Entry.LinkTarget);
                 else
-                    File.CreateSymbolicLink(plan.Destination, source.Entry.LinkTarget);
+                    File.CreateSymbolicLink(linkTemp, source.Entry.LinkTarget);
+                await ReplaceDestinationAsync(destinationFileSystem, linkTemp, plan.Destination,
+                    plan.DeleteExisting, cancellationToken).ConfigureAwait(false);
                 tracker.CompleteItem();
                 return;
             }
             catch (Exception ex)
             {
+                await DeleteTempBestEffortAsync(destinationFileSystem, linkTemp).ConfigureAwait(false);
                 Log.Warn($"创建符号链接失败，改为复制内容: {source.Path}", ex);
             }
         }
 
-        // Always stream so pause can take effect mid-file, including on local disks.
-        await using (var input = await source.FileSystem.OpenReadAsync(source.Path, cancellationToken)
-                         .ConfigureAwait(false))
-        await using (var output = await destinationFileSystem.OpenWriteAsync(plan.Destination, true,
-                         source.Entry.Size > 0 ? source.Entry.Size : null, cancellationToken).ConfigureAwait(false))
+        var tempPath = CreateTempSiblingPath(destinationFileSystem, plan.Destination);
+        var moved = false;
+        try
         {
-            var buffer = new byte[128 * 1024];
-            int read;
-            while ((read = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+            // Always stream to a sibling temporary file so a failed, cancelled
+            // or unverified copy never damages the final destination.
+            await using (var input = await source.FileSystem.OpenReadAsync(source.Path, cancellationToken)
+                             .ConfigureAwait(false))
+            await using (var output = await destinationFileSystem.OpenWriteAsync(tempPath, true,
+                             source.Entry.Size > 0 ? source.Entry.Size : null, cancellationToken).ConfigureAwait(false))
             {
-                await tracker.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
-                await _bandwidth.ThrottleAsync(read, cancellationToken).ConfigureAwait(false);
-                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                tracker.AddBytes(read);
+                var buffer = new byte[128 * 1024];
+                int read;
+                while ((read = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    await tracker.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+                    await _bandwidth.ThrottleAsync(read, cancellationToken).ConfigureAwait(false);
+                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    tracker.AddBytes(read);
+                }
+                await output.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
-            await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+
+            await VerifyCopyAsync(source, plan, destinationFileSystem, tempPath, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (source.FileSystem.IsLocal && destinationFileSystem.IsLocal && !source.Entry.IsSymlink)
+            {
+                try
+                {
+                    ExtendedMetadata.CopyAttributes(source.Path, tempPath);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"复制扩展属性失败: {plan.Destination}", ex);
+                }
+            }
+
+            if (source.Entry.Modified is { } modified)
+            {
+                try
+                {
+                    await destinationFileSystem.SetModifiedAsync(tempPath, modified, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"设置修改时间失败: {plan.Destination}", ex);
+                }
+            }
+
+            if (source.Entry.UnixMode is { } mode &&
+                destinationFileSystem.Capabilities.Has(FileSystemCapabilities.UnixPermissions))
+            {
+                try
+                {
+                    await destinationFileSystem.SetUnixModeAsync(tempPath, mode, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"设置权限失败: {plan.Destination}", ex);
+                }
+            }
+
+            await ReplaceDestinationAsync(destinationFileSystem, tempPath, plan.Destination,
+                plan.DeleteExisting, cancellationToken).ConfigureAwait(false);
+            moved = true;
         }
-
-        await VerifyCopyAsync(source, plan, destinationFileSystem, cancellationToken).ConfigureAwait(false);
-
-        if (source.FileSystem.IsLocal && destinationFileSystem.IsLocal && !source.Entry.IsSymlink)
+        finally
         {
-            try
-            {
-                ExtendedMetadata.CopyAttributes(source.Path, plan.Destination);
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"复制扩展属性失败: {plan.Destination}", ex);
-            }
-        }
-
-        if (source.Entry.Modified is { } modified)
-        {
-            try
-            {
-                await destinationFileSystem.SetModifiedAsync(plan.Destination, modified, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"设置修改时间失败: {plan.Destination}", ex);
-            }
-        }
-
-        if (source.Entry.UnixMode is { } mode &&
-            destinationFileSystem.Capabilities.Has(FileSystemCapabilities.UnixPermissions))
-        {
-            try
-            {
-                await destinationFileSystem.SetUnixModeAsync(plan.Destination, mode, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"设置权限失败: {plan.Destination}", ex);
-            }
+            if (!moved)
+                await DeleteTempBestEffortAsync(destinationFileSystem, tempPath).ConfigureAwait(false);
         }
 
         tracker.CompleteItem();
     }
 
     private async Task VerifyCopyAsync(OperationSource source, DestinationPlan plan,
-        IFileSystem destinationFileSystem, CancellationToken cancellationToken)
+        IFileSystem destinationFileSystem, string verificationPath, CancellationToken cancellationToken)
     {
         var mode = _settings?.Current.CopyVerification ?? CopyVerificationMode.None;
         if (mode == CopyVerificationMode.None || source.Entry.IsSymlink || source.IsDirectory)
             return;
 
-        var destination = await destinationFileSystem.GetEntryAsync(plan.Destination, cancellationToken)
+        var destination = await destinationFileSystem.GetEntryAsync(verificationPath, cancellationToken)
             .ConfigureAwait(false);
         if (destination is null)
             throw new IOException(L10n.Format("复制后找不到目标文件：{0}", plan.Destination));
@@ -859,10 +930,135 @@ public sealed class FileOperationService : IDisposable
             return;
 
         var sourceHash = await HashAsync(source.FileSystem, source.Path, cancellationToken).ConfigureAwait(false);
-        var destinationHash = await HashAsync(destinationFileSystem, plan.Destination, cancellationToken)
+        var destinationHash = await HashAsync(destinationFileSystem, verificationPath, cancellationToken)
             .ConfigureAwait(false);
         if (!string.Equals(sourceHash, destinationHash, StringComparison.OrdinalIgnoreCase))
             throw new IOException(L10n.Format("复制后 SHA-256 校验失败：{0}", source.Name));
+    }
+
+    private static string CreateTempSiblingPath(IFileSystem fileSystem, string destinationPath)
+    {
+        var parent = fileSystem.GetParent(destinationPath);
+        return fileSystem.Combine(parent, ".ordoa-copy-" + Guid.NewGuid().ToString("N") + ".tmp");
+    }
+
+    private static async Task DeleteTempBestEffortAsync(IFileSystem fileSystem, string path)
+    {
+        try
+        {
+            if (await TryGetEntryAsync(fileSystem, path, CancellationToken.None).ConfigureAwait(false) is not null)
+                await fileSystem.DeleteAsync(path, true, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Best effort cleanup of a temporary file.
+        }
+    }
+
+    private static async Task ReplaceDestinationAsync(IFileSystem fileSystem, string tempPath,
+        string destinationPath, bool replaceExisting, CancellationToken cancellationToken)
+    {
+        if (!replaceExisting)
+        {
+            await fileSystem.MoveAsync(tempPath, destinationPath, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (fileSystem.IsLocal)
+        {
+            var existing = await TryGetEntryAsync(fileSystem, destinationPath, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (existing is null || !existing.IsDirectory)
+            {
+                try
+                {
+                    File.Move(tempPath, destinationPath, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Fall through to the backup/restore strategy.
+                }
+            }
+        }
+
+        if (await TryGetEntryAsync(fileSystem, destinationPath, cancellationToken).ConfigureAwait(false) is null)
+        {
+            await fileSystem.MoveAsync(tempPath, destinationPath, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var backupPath = CreateTempSiblingPath(fileSystem, destinationPath);
+        await fileSystem.MoveAsync(destinationPath, backupPath, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await fileSystem.MoveAsync(tempPath, destinationPath, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                await fileSystem.MoveAsync(backupPath, destinationPath, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"恢复被替换的目标文件失败: {destinationPath}", ex);
+            }
+            throw;
+        }
+        await DeleteTempBestEffortAsync(fileSystem, backupPath).ConfigureAwait(false);
+    }
+
+    private static async Task MoveWithReplacementAsync(IFileSystem sourceFileSystem, string sourcePath,
+        IFileSystem destinationFileSystem, string destinationPath, bool replaceExisting, bool sourceIsDirectory,
+        CancellationToken cancellationToken)
+    {
+        if (!replaceExisting)
+        {
+            await sourceFileSystem.MoveAsync(sourcePath, destinationPath, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (sourceFileSystem.IsLocal && destinationFileSystem.IsLocal && !sourceIsDirectory)
+        {
+            try
+            {
+                File.Move(sourcePath, destinationPath, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Fall through to the backup/restore strategy.
+            }
+        }
+
+        if (await TryGetEntryAsync(destinationFileSystem, destinationPath, cancellationToken).ConfigureAwait(false) is null)
+        {
+            await sourceFileSystem.MoveAsync(sourcePath, destinationPath, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var backupPath = CreateTempSiblingPath(destinationFileSystem, destinationPath);
+        await destinationFileSystem.MoveAsync(destinationPath, backupPath, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await sourceFileSystem.MoveAsync(sourcePath, destinationPath, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            try
+            {
+                await destinationFileSystem.MoveAsync(backupPath, destinationPath, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"恢复被移动替换的目标失败: {destinationPath}", ex);
+            }
+            throw;
+        }
+        await DeleteTempBestEffortAsync(destinationFileSystem, backupPath).ConfigureAwait(false);
     }
 
     private static async Task<string> HashAsync(IFileSystem fileSystem, string path,
