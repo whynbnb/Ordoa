@@ -2930,18 +2930,13 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         IEnumerable<FileItemViewModel> items = _entries;
         if (!string.IsNullOrWhiteSpace(FilterText))
         {
-            var query = FilterText.Trim();
-            var parsed = SearchQuery.Parse(query);
-            if (parsed.HasContent)
-            {
-                items = items.Where(i => i.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase));
-            }
-            else
-            {
-                var tagPredicate = BuildTagPredicate(parsed);
-                items = items.Where(item => parsed.MatchesMetadata(item.Entry) &&
-                                            (tagPredicate?.Invoke(item.Entry) ?? true));
-            }
+            var parsed = SearchQuery.Parse(FilterText.Trim());
+            // Content directives require asynchronous scanning; the live filter
+            // strips them and applies the remaining metadata conditions instead
+            // of matching the raw "content:" text against file names.
+            var tagPredicate = BuildTagPredicate(parsed);
+            items = items.Where(item => parsed.MatchesMetadata(item.Entry) &&
+                                        (tagPredicate?.Invoke(item.Entry) ?? true));
         }
 
         var comparer = new FileEntryComparer(SortColumn, SortDescending, FoldersFirst);
