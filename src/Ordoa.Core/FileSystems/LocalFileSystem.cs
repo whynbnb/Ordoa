@@ -42,7 +42,8 @@ public sealed class LocalFileSystem : FileSystemBase
         else if (path.StartsWith("~/", StringComparison.Ordinal))
             path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..]);
 
-        path = path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+        if (IsWindows)
+            path = path.Replace('/', Path.DirectorySeparatorChar);
         try
         {
             var full = Path.GetFullPath(path);
