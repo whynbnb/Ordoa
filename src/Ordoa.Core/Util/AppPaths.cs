@@ -78,6 +78,7 @@ public static class AppPaths
     public static string ConnectionsFile => Path.Combine(ConfigDirectory, "connections.json");
     public static string SessionFile => Path.Combine(ConfigDirectory, "session.json");
     public static string RecentFile => Path.Combine(ConfigDirectory, "recent.json");
+    public static string BriefcaseFile => Path.Combine(ConfigDirectory, "briefcases.json");
     public static string CredentialsFile => Path.Combine(ConfigDirectory, "credentials.json");
     public static string LogFile => Path.Combine(StateDirectory, "ordoa.log");
     public static string ThumbnailCache => Path.Combine(CacheDirectory, "thumbnails");

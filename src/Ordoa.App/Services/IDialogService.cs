@@ -8,6 +8,8 @@ namespace Ordoa.App.Services;
 public sealed record ConnectionDialogResult(ConnectionProfile Profile, string Password, bool SaveProfile,
     Dictionary<string, string> JumpPasswords);
 
+public sealed record BriefcaseLaunchContext(IFileSystem FileSystem, string Path);
+
 public sealed record TransferPreviewRequest(
     bool Move,
     int ItemCount,
@@ -40,6 +42,7 @@ public interface IDialogService
     Task ShowFileCompareAsync(IFileSystem fileSystem, FileEntry left, FileEntry right);
     Task ShowFolderCompareAsync(IFileSystem leftFileSystem, string leftPath,
         IFileSystem rightFileSystem, string rightPath);
+    Task ShowBriefcaseAsync(BriefcaseLaunchContext? context = null);
     Task ShowUndoHistoryAsync(UndoService undo);
     Task ShowImageConversionAsync(IReadOnlyList<string> paths, string outputDirectory);
     Task<IReadOnlyList<string>> PickFilesAsync(string title);

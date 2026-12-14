@@ -13,6 +13,7 @@
 - Code highlighting is a compact lexer, not a language server; uncommon languages fall back to plain monospaced text.
 - The search index covers local files and the configured roots only. Content, tag, color, remote, and disabled/stale-index queries fall back to the scan-based search.
 - Folder sync copies missing or newer files and creates directories; it does not delete extra items, so it is not a destructive mirror mode.
+- A briefcase synchronizes only the current state and offers no version history, snapshots, or trash restore; deletions propagate to the other side, so it is not a backup. It synchronizes regular files and their implicit directories only, ignores empty directories, symlinks, and special files, rejects equal or nested workspace/briefcase roots, and reports case-only and file/directory path collisions as errors. v1 has no cross-device lock; do not sync the same briefcase from multiple devices simultaneously.
 - Transfer journal recovery requeues unfinished copy/move operations after a restart, but a partially copied file is copied again from the start rather than resumed at a byte offset.
 - Default file-manager registration and `org.freedesktop.FileManager1` are currently Linux-only. Windows and macOS provide opt-in Explorer/Finder context actions instead; they do not change the system default file manager.
 - S3 uses single-request PUTs and does not yet implement multipart upload, bucket policy, versioning, object ACL or server-side encryption settings.

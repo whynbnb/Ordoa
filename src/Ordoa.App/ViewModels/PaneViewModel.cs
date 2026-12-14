@@ -2525,6 +2525,18 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             LocalFileSystem.Instance, rightPath).ConfigureAwait(true);
     }
 
+    public async Task OpenBriefcaseAsync()
+    {
+        if (IsTrash || IsArchive)
+            return;
+
+        var contextPath = _selected.Count == 1 && PrimarySelection is { IsDirectory: true } folder
+            ? folder.Path
+            : CurrentPath;
+        await _services.Dialogs.ShowBriefcaseAsync(new BriefcaseLaunchContext(FileSystem, contextPath))
+            .ConfigureAwait(true);
+    }
+
     public async Task CompareSelectionAsync()
     {
         var files = _selected.Where(item => !item.IsDirectory).Take(2).ToList();

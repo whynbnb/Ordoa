@@ -1848,6 +1848,8 @@ public partial class PaneView : UserControl
             pane.CanAnalyze));
         toolsMenu.Items.Add(MenuItem(L10n.T("Git 状态"), pane.ShowGitStatusAsync,
             pane.CanShowGitStatus));
+        toolsMenu.Items.Add(MenuItem(L10n.T("公文包…"), pane.OpenBriefcaseAsync,
+            !pane.IsTrash && !pane.IsArchive));
         items.Add(toolsMenu);
     }
 

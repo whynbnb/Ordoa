@@ -288,6 +288,20 @@ public sealed class DialogService : IDialogService
         await ShowDialogAsync("foldercompare", window, owner).ConfigureAwait(true);
     }
 
+    public async Task ShowBriefcaseAsync(BriefcaseLaunchContext? context = null)
+    {
+        if (!TryPrepareDialog("briefcase", out var owner))
+            return;
+
+        var services = App.Services;
+        if (services is null)
+            return;
+
+        var viewModel = new BriefcaseDialogViewModel(services, context);
+        var window = new BriefcaseWindow { DataContext = viewModel };
+        await ShowDialogAsync("briefcase", window, owner).ConfigureAwait(true);
+    }
+
     public async Task ShowFileCompareAsync(IFileSystem fileSystem, FileEntry left, FileEntry right)
     {
         if (!TryPrepareDialog("compare", out var owner))

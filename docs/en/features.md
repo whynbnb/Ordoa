@@ -132,6 +132,19 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - Remote grid view can load image thumbnails (remote images up to 24 MB, local up to 200 MB).
 - Remote video, audio, PDF, Office, and archive previews are downloaded to the cache on demand and passed to the built-in previewer or ffmpeg/pdftoppm; download limits are 512 MB (media), 128 MB (PDF/Office), and 256 MB (archives).
 
+### Briefcase
+
+- Briefcase: synchronize changes between a workspace folder and an ordinary folder on a USB drive, NAS, or another disk, similar to the classic Windows Briefcase. See the [Briefcase specification](briefcase-spec.md); desktop and future Android versions share the same hidden configuration and sync rules.
+- Create and bind: open the **Briefcase** window from **Tools → Briefcase…** or the command palette, choose a local folder or the current pane's remote connection (for example an SMB/SFTP/WebDAV NAS) as the briefcase location, then bind a workspace folder; existing briefcases created by another device can also be opened.
+- The briefcase root stores a hidden `.ordoa-briefcase.json` configuration containing format, version, UUID, name, creation time, and exclusion rules. This file never participates in sync and is never overwritten or deleted by sync.
+- Exclusions: one rule per line, supporting `*`, `?`, `**`, trailing `/` for directories, and leading `/` for root anchoring, matched case-insensitively. Rules live in the briefcase's hidden file and travel with the USB or NAS folder. Excluded files and directories are never uploaded, downloaded, deleted, or modified on either side.
+- Sync preview: scan both sides and show every relative path with its action (upload, download, delete, conflict) and explanation; click **Start Sync** to apply. Deletions and conflicts require an extra confirmation. Changes are detected by file SHA-256 content hash, not timestamps.
+- Conflict handling: **Keep both** is the default—the briefcase version stays at the original path and the local version is saved on both sides as a matching ` (ordoa-conflict-<device short id>-<UTC time>)` conflict copy. Prefer local or prefer briefcase can also be selected. Modifications win over deletions.
+- Safe writes: revalidate the current hash before writing and skip/report files changed after scanning; stream to a temporary file, verify the hash, then replace; report failures per item and keep the old baseline for failed items so they retry.
+- Only regular files and their implicit directory structure are synced; empty directories, symlinks, and special files are ignored. Workspace and briefcase roots must not be equal or nested; case-only collisions and file/directory path collisions fail with an error.
+- Not a backup: a briefcase synchronizes only the current state with no history, snapshots, or trash, and deletions propagate to the other side; keep another copy of important files.
+- Per-device bindings and baselines are stored in a separate `briefcases.json` configuration; **Remove Binding** only clears this device's sync state and deletes no files on either side. v1 has no cross-device distributed lock, so do not sync the same briefcase from multiple devices simultaneously.
+
 ### Terminal and custom commands
 
 - Terminal discovery: automatically detects common Linux, macOS, and Windows terminals and lets you choose the default terminal and which terminals appear in the context menu. On macOS it checks `PATH`, Homebrew/MacPorts paths, and locations such as `/Applications` and `~/Applications`, supporting Terminal, iTerm2, Ghostty, WezTerm, Kitty, Alacritty, Rio, Warp, Tabby, Hyper, MacTerm, and others. A manual-path mode can specify an executable and arguments directly.

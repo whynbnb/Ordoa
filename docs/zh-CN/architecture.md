@@ -81,6 +81,7 @@ Ordoa.Core
 - **回收站**：`TrashService` 按平台拆分为 partial 文件。Linux 实现 freedesktop.org Trash 规范（home trash 与 `.Trash/$uid` / `.Trash-$uid`）。macOS 使用 `/usr/bin/trash` 移入回收站，没有完全磁盘访问权限时回退到 Finder 自动化，并保留用于恢复的旁路元数据。Windows 使用 Shell 回收站、`SHFileOperation` 回退，以及直接解析/合并 `$Recycle.Bin/$I` 与 `$R`。
 - **预览**：`PreviewService` 按大小上限读取文本、图片、媒体信息/缩略图、压缩包、文件夹、Markdown、代码、CSV、PDF、Office 缩略图和二进制信息。可选工具为 `ffmpeg`/`ffprobe` 与 `pdftoppm`/`pdfinfo`；不引入 WebView 或浏览器内核。
 - **分析与 Git**：`DiskUsageScanner` + `TreemapLayout`、`DuplicateScanner`（大小 → 首尾指纹 → SHA-256）、`FileCompareService`、`FolderCompareService`、`ImageConversionService` 以及只读的 `GitService`（`git status` / `git ls-files`）。
+- **公文包**：`BriefcaseService` 按 [公文包规范](briefcase-spec.md) 在任意两个 `IFileSystem` 之间做三方同步：扫描时应用 `BriefcaseExclusions`（大小写不敏感的 `*`/`?`/`**`、目录 `/` 与根锚定 `/` 规则），用 SHA-256 内容哈希比较工作文件夹、公文包和本地基线，生成包含上传、下载、删除与冲突的计划，写入前复验哈希并先写临时文件再替换。`BriefcaseConfig` 对应公文包根目录的隐藏文件 `.ordoa-briefcase.json`（含排除规则、UUID、版本并保留未知字段），`BriefcaseStore` 在 `AppPaths.BriefcaseFile`（`briefcases.json`）保存本机设备 ID、绑定端点和基线；`BriefcaseDialogViewModel` / `BriefcaseWindow` 提供绑定、排除规则编辑、冲突策略和同步预览，支持本地文件夹以及当前面板的远程连接（NAS）。配置读写通过 `CoreJsonContext` 源生成元数据兼容 NativeAOT。
 - **元数据与文件**：`TagService` 把标签/颜色保存在 `tags.json`；`BookmarkService`、`RecentService`、`SessionService` 和 `WorkspaceService` 通过 `JsonFile` 与源生成的 `CoreJsonContext` 持久化状态（兼容 AOT）。
 
 ## 界面模式与线程
@@ -113,7 +114,7 @@ Ordoa.Core
 
 ## 测试
 
-`Ordoa.Core.Tests` 使用 xUnit，覆盖路径/排序/格式化、本地文件系统与操作状态/校验、回收站往返、压缩与解压、校验和、批量重命名、比较/文件夹同步、图片转换、标签、Git、搜索/索引、设置 JSON、本地化、侧栏/右键菜单目录，以及使用进程内服务器的 WebDAV 与 S3 端到端协议测试。
+`Ordoa.Core.Tests` 使用 xUnit，覆盖路径/排序/格式化、本地文件系统与操作状态/校验、回收站往返、压缩与解压、校验和、批量重命名、比较/文件夹同步、公文包（配置往返、排除规则、三方同步、冲突副本、多设备、安全失败与绑定存储）、图片转换、标签、Git、搜索/索引、设置 JSON、本地化、侧栏/右键菜单目录，以及使用进程内服务器的 WebDAV 与 S3 端到端协议测试。
 
 - 回收站测试把 `XDG_DATA_HOME` 指向临时目录，并为测试集合禁用并行执行。
 - WebDAV 测试使用最小 `HttpListener` 服务器；S3 测试使用模拟 S3 兼容 `HttpListener` 服务器验证 SigV4 请求。

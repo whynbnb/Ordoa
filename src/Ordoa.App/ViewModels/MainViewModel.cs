@@ -709,6 +709,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task OpenSettingsAsync() => await ShowSettingsAsync().ConfigureAwait(true);
 
+    private Task OpenBriefcaseAsync()
+    {
+        var pane = ActivePane;
+        var context = pane is null || pane.IsTrash || pane.IsArchive
+            ? null
+            : new BriefcaseLaunchContext(pane.FileSystem, pane.CurrentPath);
+        return _services.Dialogs.ShowBriefcaseAsync(context);
+    }
+
     [RelayCommand]
     private async Task OpenAboutAsync() => await _services.Dialogs.ShowAboutAsync().ConfigureAwait(true);
 

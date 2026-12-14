@@ -27,6 +27,9 @@ namespace Ordoa.Core.Util;
 [JsonSerializable(typeof(List<SavedWorkspace>))]
 [JsonSerializable(typeof(List<Ordoa.Core.Services.PendingTransfer>))]
 [JsonSerializable(typeof(Ordoa.Core.Services.SearchIndexMetadata))]
+[JsonSerializable(typeof(Ordoa.Core.Services.BriefcaseConfig))]
+[JsonSerializable(typeof(Ordoa.Core.Services.BriefcaseLocalState))]
+[JsonSerializable(typeof(Ordoa.Core.Services.BriefcaseBinding))]
 internal sealed partial class CoreJsonContext : JsonSerializerContext
 {
 }

@@ -165,6 +165,8 @@ public sealed partial class MainViewModel
             () => PaneAction(p => p.CompareSelectionAsync()));
         Add(L10n.T("比较文件夹…"), L10n.T("递归比较两个文件夹并同步差异"), null, "IconPanel",
             () => PaneAction(p => p.CompareFoldersAsync()));
+        Add(L10n.T("公文包…"), L10n.T("在 U 盘、NAS 或不同磁盘之间同步文件夹"), null, "IconSync",
+            OpenBriefcaseAsync);
         if (_services.Settings.Current.EnableGitIntegration)
         {
             Add(L10n.T("Git 状态"), L10n.T("查看当前仓库的分支与未提交变更"), null, "IconCode",

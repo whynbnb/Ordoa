@@ -51,6 +51,7 @@ dotnet run --project src/Ordoa.App/Ordoa.App.csproj
 | 主题 | English | 简体中文 |
 | --- | --- | --- |
 | 功能说明与截图 | [docs/en/features.md](docs/en/features.md) | [docs/zh-CN/features.md](docs/zh-CN/features.md) |
+| 公文包规范 | [docs/en/briefcase-spec.md](docs/en/briefcase-spec.md) | [docs/zh-CN/briefcase-spec.md](docs/zh-CN/briefcase-spec.md) |
 | 构建、发布与 Linux 安装 | [docs/en/building.md](docs/en/building.md) | [docs/zh-CN/building.md](docs/zh-CN/building.md) |
 | 快捷键与配置 | [docs/en/usage.md](docs/en/usage.md) | [docs/zh-CN/usage.md](docs/zh-CN/usage.md) |
 | 架构说明 | [docs/en/architecture.md](docs/en/architecture.md) | [docs/zh-CN/architecture.md](docs/zh-CN/architecture.md) |

@@ -47,6 +47,8 @@ public sealed class AppServices : IAsyncDisposable
         Dialogs = new DialogService(() => Windows.ActiveWindow);
         Integration = new SystemIntegrationService();
         FileManager1 = new FileManager1Service((uris, action) => Windows.HandleFileManagerRequestAsync(uris, action));
+        BriefcaseStore = new BriefcaseStore();
+        Briefcase = new BriefcaseService();
         Operations = new FileOperationService(Trash, action => Dispatcher.UIThread.Post(action), Settings, Journal);
         Operations.ConflictResolver = new DialogConflictResolver(Dialogs);
         Operations.Finished += OnOperationFinishedForTags;
@@ -62,6 +64,8 @@ public sealed class AppServices : IAsyncDisposable
     public FileSystemManager FileSystems { get; }
     public TrashService Trash { get; }
     public TrashFileSystem TrashFs { get; }
+    public BriefcaseStore BriefcaseStore { get; }
+    public BriefcaseService Briefcase { get; }
     public FileOperationService Operations { get; }
     public TransferJournal Journal { get; }
     public SearchService Search { get; }

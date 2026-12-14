@@ -1,0 +1,236 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:loc="using:Ordoa.App.Localization"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Ordoa.App.ViewModels.Dialogs"
+        x:DataType="vm:BriefcaseDialogViewModel"
+        x:CompileBindings="True"
+        x:Class="Ordoa.App.Views.BriefcaseWindow"
+        Title="{loc:Tr 公文包}"
+        Width="1040" Height="720" MinWidth="820" MinHeight="560" CanResize="True" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBackgroundBrush}">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <StackPanel Spacing="3">
+          <TextBlock Text="{loc:Tr 公文包}" Classes="h2" />
+          <TextBlock Text="{loc:Tr 在 U 盘、NAS 或不同磁盘之间同步改动的文件；不是备份，请保留重要文件的其他副本}"
+                     Classes="caption" TextWrapping="Wrap" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="{loc:Tr 新建公文包…}" Classes="subtle"
+                Click="OnNewClick" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" ColumnDefinitions="250,*">
+      <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}"
+              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+        <Grid RowDefinitions="Auto,*">
+          <TextBlock Grid.Row="0" Text="{loc:Tr 本机绑定的公文包}" Classes="tiny" Margin="14,12,14,6" />
+          <ListBox Grid.Row="1" ItemsSource="{Binding Bindings}"
+                   SelectedItem="{Binding SelectedBinding, Mode=TwoWay}"
+                   IsEnabled="{Binding CanSelectBinding}" Background="Transparent" BorderThickness="0"
+                   Padding="8,0,8,8" ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:BriefcaseBindingItemViewModel">
+                <StackPanel Spacing="2" Margin="2,3">
+                  <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding LastSyncText}" Classes="tiny"
+                             Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+      </Border>
+
+      <Grid Grid.Column="1">
+        <ScrollViewer IsVisible="{Binding ShowCreatePanel}" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="20,16,20,20" Spacing="12" IsEnabled="{Binding !IsBusy}">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{loc:Tr 新建或打开公文包}" Classes="h2" />
+              <TextBlock Text="{loc:Tr 公文包可以放在 U 盘、NAS 或任意磁盘文件夹中；配置保存在根目录的隐藏文件 .ordoa-briefcase.json 内。}"
+                         Classes="caption" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <StackPanel Spacing="5">
+              <TextBlock Text="{loc:Tr 名称（可选）}" Classes="fieldlabel" />
+              <TextBox Text="{Binding CreateName, Mode=TwoWay}" />
+            </StackPanel>
+
+            <StackPanel Spacing="5">
+              <TextBlock Text="{loc:Tr 公文包位置}" Classes="fieldlabel" />
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <TextBox Grid.Column="0" Text="{Binding CreateBriefcaseLocationText, Mode=OneWay}"
+                         IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" />
+                <Button Grid.Column="1" Content="{loc:Tr 选择文件夹…}" Classes="subtle"
+                        Click="OnBrowseBriefcaseClick" />
+                <Button Grid.Column="2" Content="{loc:Tr 使用当前面板}" Classes="subtle"
+                        Click="OnUsePaneBriefcaseClick" IsVisible="{Binding CanUsePaneForBriefcase}" />
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="5">
+              <TextBlock Text="{loc:Tr 工作文件夹}" Classes="fieldlabel" />
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <TextBox Grid.Column="0" Text="{Binding CreateWorkspaceLocationText, Mode=OneWay}"
+                         IsReadOnly="True" FontFamily="{DynamicResource MonoFontFamily}" />
+                <Button Grid.Column="1" Content="{loc:Tr 选择文件夹…}" Classes="subtle"
+                        Click="OnBrowseWorkspaceClick" />
+                <Button Grid.Column="2" Content="{loc:Tr 使用当前面板}" Classes="subtle"
+                        Click="OnUsePaneWorkspaceClick" IsVisible="{Binding CanUsePaneForWorkspace}" />
+              </Grid>
+            </StackPanel>
+
+            <StackPanel Spacing="5">
+              <TextBlock Text="{loc:Tr 排除规则（每行一条）}" Classes="fieldlabel" />
+              <TextBox Text="{Binding CreateExclusionsText, Mode=TwoWay}" AcceptsReturn="True"
+                       TextWrapping="Wrap" Height="88" FontFamily="{DynamicResource MonoFontFamily}" />
+              <TextBlock Text="{loc:Tr 排除规则保存在公文包的隐藏文件 .ordoa-briefcase.json；支持 *、?、**，目录可用结尾 /，根路径可用开头 /，匹配不区分大小写。}"
+                         Classes="fieldhint" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border Classes="card" Padding="12,10">
+              <TextBlock Text="{loc:Tr 公文包只同步当前状态，不保留历史版本；删除会同步到另一侧。它不是备份，重要文件请另行保留副本。}"
+                         Classes="caption" TextWrapping="Wrap" />
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="{loc:Tr 创建并绑定}" Classes="accent" Click="OnCreateClick"
+                      IsEnabled="{Binding CanCreate}" />
+              <Button Content="{loc:Tr 打开已有公文包}" Click="OnBindExistingClick"
+                      IsEnabled="{Binding CanCreate}" />
+              <Button Content="{loc:Tr 取消}" Classes="subtle" Click="OnCancelCreateClick" />
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding ShowEmptyState}" HorizontalAlignment="Center"
+                    VerticalAlignment="Center" Spacing="10" MaxWidth="430" Margin="20">
+          <TextBlock Text="{loc:Tr 还没有绑定的公文包}" Classes="h2" HorizontalAlignment="Center" />
+          <TextBlock Text="{loc:Tr 选择 U 盘、NAS 或磁盘上的文件夹作为公文包，再绑定一个工作文件夹，即可预览并同步两侧的变化。}"
+                     Classes="caption" TextAlignment="Center" TextWrapping="Wrap" />
+          <Button Content="{loc:Tr 新建或打开公文包…}" Classes="accent"
+                  Click="OnNewClick" HorizontalAlignment="Center" />
+        </StackPanel>
+
+        <Grid IsVisible="{Binding ShowBindingPanel}" RowDefinitions="Auto,Auto,*,Auto"
+              Margin="18,14,18,12" RowSpacing="10">
+          <Border Grid.Row="0" Classes="card" Padding="12,10">
+            <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="5">
+              <TextBlock Text="{loc:Tr 名称}" Classes="fieldlabel" />
+              <TextBlock Grid.Column="1" Text="{Binding SelectedName}" FontSize="12.5" FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Row="1" Text="{loc:Tr 公文包位置}" Classes="fieldlabel" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding BriefcasePathText}" Classes="tiny"
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BriefcasePathText}" />
+              <TextBlock Grid.Row="2" Text="{loc:Tr 工作文件夹}" Classes="fieldlabel" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding WorkspacePathText}" Classes="tiny"
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding WorkspacePathText}" />
+              <TextBlock Grid.Row="3" Text="{loc:Tr 配置文件}" Classes="fieldlabel" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ConfigPathText}" Classes="tiny"
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ConfigPathText}" />
+              <TextBlock Grid.Row="4" Text="{loc:Tr 同步状态}" Classes="fieldlabel" />
+              <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding LastSyncText}" Classes="tiny" />
+            </Grid>
+          </Border>
+
+          <Border Grid.Row="1" Classes="card" Padding="12,10">
+            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+              <TextBlock Text="{loc:Tr 排除规则（保存在公文包隐藏文件中）}" Classes="fieldlabel" />
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBox Text="{Binding ExclusionsText, Mode=TwoWay}" AcceptsReturn="True"
+                         TextWrapping="Wrap" Height="76" FontFamily="{DynamicResource MonoFontFamily}"
+                         IsEnabled="{Binding !IsBusy}" />
+                <Button Grid.Column="1" Content="{loc:Tr 保存规则并重新扫描}" Classes="subtle"
+                        Click="OnSaveExclusionsClick" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Top" />
+              </Grid>
+              <Grid Grid.Row="2" ColumnDefinitions="Auto,200,*" ColumnSpacing="8" Margin="0,2,0,0">
+                <TextBlock Text="{loc:Tr 冲突时}" Classes="fieldlabel" />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding ConflictPolicies}"
+                          SelectedIndex="{Binding ConflictPolicyIndex, Mode=TwoWay}"
+                          IsEnabled="{Binding !IsBusy}" MinWidth="170" />
+                <TextBlock Grid.Column="2"
+                           Text="{loc:Tr 仅当本地和公文包同时修改同一文件时生效；默认保留两者并生成冲突副本。}"
+                           Classes="tiny" Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" TextWrapping="Wrap" />
+              </Grid>
+            </Grid>
+          </Border>
+
+          <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="4">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Text="{Binding PlanSummaryText}" Classes="caption"
+                         TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Content="{loc:Tr 重新扫描}" Classes="subtle"
+                      Click="OnRescanClick" IsEnabled="{Binding !IsBusy}" />
+            </Grid>
+            <Grid Grid.Row="1">
+              <Border Background="{DynamicResource SurfaceAltBrush}"
+                      BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                      Padding="10,0,8,0" Height="26" VerticalAlignment="Top">
+                <Grid ColumnDefinitions="*,140,260" ColumnSpacing="8">
+                  <TextBlock Text="{loc:Tr 相对路径}" FontSize="11.5"
+                             Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{loc:Tr 操作}" FontSize="11.5"
+                             Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{loc:Tr 说明}" FontSize="11.5"
+                             Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+              <ListBox Margin="0,28,0,0" ItemsSource="{Binding PlanRows}" Background="Transparent"
+                       BorderThickness="0" Padding="0"
+                       ScrollViewer.VerticalScrollBarVisibility="Auto"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BriefcaseChangeRowViewModel">
+                    <Grid ColumnDefinitions="*,140,260" ColumnSpacing="8" Margin="4,2" MinHeight="28">
+                      <TextBlock Text="{Binding RelativePath}" FontSize="12" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
+                      <TextBlock Grid.Column="1" Text="{Binding ActionText}" FontSize="11.5"
+                                 Foreground="{Binding ActionBrush}" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{Binding DetailText}" FontSize="11.5"
+                                 Classes="columnvalue" VerticalAlignment="Center"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DetailText}" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Grid>
+          </Grid>
+
+          <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Button Content="{loc:Tr 移除绑定}" Classes="subtle" Click="OnRemoveClick"
+                    IsEnabled="{Binding !IsBusy}" HorizontalAlignment="Left" />
+            <Button Grid.Column="1" Content="{loc:Tr 开始同步}" Classes="accent"
+                    Click="OnSyncClick" IsEnabled="{Binding CanSync}" />
+          </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <Border Grid.Row="2" Padding="18,10,18,12" Background="{DynamicResource SidebarBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <StackPanel Spacing="3" VerticalAlignment="Center">
+          <TextBlock Text="{Binding StatusText}" Classes="caption" TextWrapping="Wrap"
+                     MaxLines="3" TextTrimming="CharacterEllipsis" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsBusy}">
+            <ProgressBar IsIndeterminate="True" Width="80" Height="3" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ProgressText}" Classes="tiny"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextTrimming="CharacterEllipsis" MaxWidth="540" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Content="{loc:Tr 取消操作}" Classes="subtle" Click="OnCancelOperationClick"
+                  IsVisible="{Binding CanCancel}" />
+          <Button Content="{loc:Tr 关闭}" Click="OnCloseClick" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

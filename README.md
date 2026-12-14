@@ -51,6 +51,7 @@ dotnet run --project src/Ordoa.App/Ordoa.App.csproj
 | Topic | English | 简体中文 |
 | --- | --- | --- |
 | Features and screenshots | [docs/en/features.md](docs/en/features.md) | [docs/zh-CN/features.md](docs/zh-CN/features.md) |
+| Briefcase specification | [docs/en/briefcase-spec.md](docs/en/briefcase-spec.md) | [docs/zh-CN/briefcase-spec.md](docs/zh-CN/briefcase-spec.md) |
 | Building, publishing and Linux installation | [docs/en/building.md](docs/en/building.md) | [docs/zh-CN/building.md](docs/zh-CN/building.md) |
 | Shortcuts and configuration | [docs/en/usage.md](docs/en/usage.md) | [docs/zh-CN/usage.md](docs/zh-CN/usage.md) |
 | Architecture | [docs/en/architecture.md](docs/en/architecture.md) | [docs/zh-CN/architecture.md](docs/zh-CN/architecture.md) |
