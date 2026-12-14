@@ -290,10 +290,14 @@ public sealed class WindowManager
         if (activeTab is { } selected)
             combined.ActiveTab = Math.Clamp(selected, 0, Math.Max(0, combined.Tabs.Count - 1));
 
-        // An empty save can happen a second time while Avalonia is shutting the
-        // last window down. Keep the session that was just written.
         if (combined.Tabs.Count == 0)
+        {
+            // All tabs were intentionally closed; do not leave an old session
+            // behind that would be restored on the next launch.
+            _services.Session.Clear();
+            _services.Recent.Flush();
             return;
+        }
 
         _services.Session.Save(combined);
         _services.Recent.Flush();
