@@ -220,15 +220,10 @@ public sealed partial class MainViewModel
         Add(L10n.T("新建远程连接"), L10n.T("连接到 FTP、SFTP、SMB 或 WebDAV"), null, "IconCloudAdd", () => ShowConnectionDialogAsync(null));
         Add(L10n.T("设置"), L10n.T("打开应用设置"), _services.Shortcuts.GetGesture("settings"), "IconSettings", OpenSettingsAsync);
         Add(L10n.T("键盘快捷键"), L10n.T("查看所有快捷键"), _services.Shortcuts.GetGesture("about"), "IconKeyboard", () => _services.Dialogs.ShowAboutAsync());
-        Add(L10n.T("关闭分屏"), L10n.T("隐藏当前标签页的第二个面板"), null, "IconSplit", () =>
+        Add(L10n.T("关闭分屏"), L10n.T("隐藏当前标签页的第二个面板"), null, "IconSplit", async () =>
         {
             if (ActiveTab is { IsSplit: true })
-            {
-                ActiveTab.CloseSplit();
-                OnPropertyChanged(nameof(ActivePane));
-                UpdateWindowTitle();
-            }
-            return Task.CompletedTask;
+                await ToggleSplitAsync().ConfigureAwait(true);
         });
     }
 
