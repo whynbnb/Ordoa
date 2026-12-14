@@ -382,9 +382,13 @@ public sealed class ArchiveFileSystem : FileSystemBase
         if (Format == ArchiveFormat.Zip)
         {
             using var archive = ZipEncodingHelper.OpenRead(ArchivePath);
-            var entry = archive.GetEntry(entryName)
-                ?? archive.Entries.FirstOrDefault(candidate =>
-                    string.Equals(candidate.FullName, entryName, StringComparison.Ordinal));
+            // Duplicate entries resolve to the last matching entry, matching the index.
+            ZipArchiveEntry? entry = null;
+            foreach (var candidate in archive.Entries)
+            {
+                if (string.Equals(candidate.FullName, entryName, StringComparison.Ordinal))
+                    entry = candidate;
+            }
             if (entry is null)
                 throw new FileNotFoundException(L10n.T("文件不存在"), path);
             using var input = entry.Open();
@@ -392,30 +396,37 @@ public sealed class ArchiveFileSystem : FileSystemBase
             return;
         }
 
-        using var file = new FileStream(_tarSourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        Stream source = Format == ArchiveFormat.TarGz
-            ? new GZipStream(file, CompressionMode.Decompress, leaveOpen: true)
-            : file;
-        try
+        var found = false;
+        using (var file = new FileStream(_tarSourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            using var reader = new TarReader(source, leaveOpen: true);
-            TarEntry? tarEntry;
-            while ((tarEntry = reader.GetNextEntry()) is not null)
+            Stream source = Format == ArchiveFormat.TarGz
+                ? new GZipStream(file, CompressionMode.Decompress, leaveOpen: true)
+                : file;
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!string.Equals(tarEntry.Name, entryName, StringComparison.Ordinal) ||
-                    tarEntry.DataStream is null)
-                    continue;
-                tarEntry.DataStream.CopyTo(output);
-                return;
+                using var reader = new TarReader(source, leaveOpen: true);
+                TarEntry? tarEntry;
+                while ((tarEntry = reader.GetNextEntry()) is not null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!string.Equals(tarEntry.Name, entryName, StringComparison.Ordinal) ||
+                        tarEntry.DataStream is null)
+                        continue;
+                    output.SetLength(0);
+                    output.Position = 0;
+                    tarEntry.DataStream.CopyTo(output);
+                    found = true;
+                }
+            }
+            finally
+            {
+                if (Format == ArchiveFormat.TarGz)
+                    source.Dispose();
             }
         }
-        finally
-        {
-            if (Format == ArchiveFormat.TarGz)
-                source.Dispose();
-        }
 
+        if (found)
+            return;
         throw new FileNotFoundException(L10n.T("文件不存在"), path);
     }
 

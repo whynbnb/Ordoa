@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Formats.Tar;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using Ordoa.Core.FileSystems;
@@ -327,6 +329,76 @@ public sealed class ArchiveFileSystemTests : IDisposable
         await archive.DisposeAsync();
 
         Assert.Empty(Directory.GetDirectories(cacheRoot, hash + "-*"));
+    }
+
+    [Fact]
+    public async Task DuplicateZipEntryUsesLastIndexedEntry()
+    {
+        var archivePath = Path.Combine(_root, "duplicates.zip");
+        using (var stream = File.Create(archivePath))
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            WriteZipEntry(zip, "dup.txt", "first");
+            WriteZipEntry(zip, "dup.txt", "second");
+        }
+
+        var archive = await ArchiveFileSystem.OpenAsync(archivePath);
+        try
+        {
+            var entry = await archive.GetEntryAsync("/dup.txt");
+            Assert.NotNull(entry);
+            Assert.Equal(6, entry.Size);
+            await using var read = await archive.OpenReadAsync("/dup.txt");
+            using var reader = new StreamReader(read, Encoding.UTF8);
+            Assert.Equal("second", await reader.ReadToEndAsync());
+        }
+        finally
+        {
+            await archive.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DuplicateTarEntryUsesLastIndexedEntry()
+    {
+        var archivePath = Path.Combine(_root, "duplicates.tar");
+        using (var stream = File.Create(archivePath))
+        using (var writer = new TarWriter(stream, TarEntryFormat.Pax, leaveOpen: false))
+        {
+            WriteTarEntry(writer, "dup.txt", "first");
+            WriteTarEntry(writer, "dup.txt", "second");
+        }
+
+        var archive = await ArchiveFileSystem.OpenAsync(archivePath);
+        try
+        {
+            var entry = await archive.GetEntryAsync("/dup.txt");
+            Assert.NotNull(entry);
+            Assert.Equal(6, entry.Size);
+            await using var read = await archive.OpenReadAsync("/dup.txt");
+            using var reader = new StreamReader(read, Encoding.UTF8);
+            Assert.Equal("second", await reader.ReadToEndAsync());
+        }
+        finally
+        {
+            await archive.DisposeAsync();
+        }
+    }
+
+    private static void WriteZipEntry(ZipArchive zip, string name, string content)
+    {
+        var entry = zip.CreateEntry(name);
+        using var stream = entry.Open();
+        stream.Write(Encoding.UTF8.GetBytes(content));
+    }
+
+    private static void WriteTarEntry(TarWriter writer, string name, string content)
+    {
+        var entry = new PaxTarEntry(TarEntryType.RegularFile, name)
+        {
+            DataStream = new MemoryStream(Encoding.UTF8.GetBytes(content)),
+        };
+        writer.WriteEntry(entry);
     }
 
     private static void RunSevenZip(params string[] arguments)
