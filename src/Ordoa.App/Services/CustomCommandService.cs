@@ -53,7 +53,7 @@ public sealed class CustomCommandService
 
         var directory = ResolveWorkingDirectory(command.WorkingDirectory, workingDirectory, selectedPaths);
         var commandLine = CommandTemplateService.Expand(
-            command.Command, workingDirectory, selectedPaths, quote: true);
+            command.Command, directory, selectedPaths, quote: true);
         if (string.IsNullOrWhiteSpace(commandLine))
             return false;
 
