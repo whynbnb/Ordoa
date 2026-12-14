@@ -1107,7 +1107,7 @@ public sealed class FileOperationService : IDisposable
             if (choice is ConflictChoice.Cancel)
                 throw new OperationCanceledException(L10n.T("用户取消了操作"));
             return new DestinationPlan(destination,
-                choice is ConflictChoice.Replace or ConflictChoice.ReplaceAll, false, true);
+                choice is ConflictChoice.Replace or ConflictChoice.ReplaceAll, false);
         }
 
         var resolved = context.GlobalChoice ?? await ResolveAsync(source, destination, existing, cancellationToken).ConfigureAwait(false);
@@ -1120,7 +1120,7 @@ public sealed class FileOperationService : IDisposable
                 return new DestinationPlan(destination, false, true);
             case ConflictChoice.Replace:
             case ConflictChoice.ReplaceAll:
-                return new DestinationPlan(destination, true, false, false, true);
+                return new DestinationPlan(destination, true, false, CanMoveDirectly: true);
             case ConflictChoice.Rename:
             case ConflictChoice.RenameAll:
                 return new DestinationPlan(await FindUniqueDestinationAsync(destinationFileSystem, destinationDirectory, name,
@@ -1401,7 +1401,7 @@ public sealed class FileOperationService : IDisposable
 
     private sealed record ScanResult(long TotalBytes, int TotalItems, bool Indeterminate);
 
-    private sealed record DestinationPlan(string Destination, bool DeleteExisting, bool Skip, bool Merge = false,
+    private sealed record DestinationPlan(string Destination, bool DeleteExisting, bool Skip,
         bool CanMoveDirectly = false);
 
     private sealed record Job(FileOperationItem Item, Func<CancellationToken, Task> Work);
