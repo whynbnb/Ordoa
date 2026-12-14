@@ -367,7 +367,7 @@ public sealed class S3FileSystem : FileSystemBase
         AwsSignatureV4.Sign(request, _region, _accessKey, _secretKey, _sessionToken, payloadHash);
         var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
             cancellationToken).ConfigureAwait(false);
-        if (allowMissing && response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden)
+        if (allowMissing && response.StatusCode == HttpStatusCode.NotFound)
         {
             response.Dispose();
             return new HttpResponseMessage(response.StatusCode);
