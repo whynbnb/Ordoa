@@ -109,7 +109,7 @@ public sealed record SearchQuery
             {
                 case "ext":
                     foreach (var item in value.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries))
-                        extensions.Add(item.Trim().TrimStart('.').TrimStart('*').ToLowerInvariant());
+                        extensions.Add(item.Trim().TrimStart('.', '*').ToLowerInvariant());
                     break;
                 case "type":
                     type = ParseType(value);
