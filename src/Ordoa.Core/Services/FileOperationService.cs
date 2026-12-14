@@ -473,13 +473,15 @@ public sealed class FileOperationService : IDisposable
         {
             while (true)
             {
+                if (!await _queue.Reader.WaitToReadAsync(_shutdown.Token).ConfigureAwait(false))
+                    return;
+                if (!_queue.Reader.TryRead(out var job))
+                    continue;
+
                 await _gate.EnterAsync(_shutdown.Token).ConfigureAwait(false);
                 try
                 {
-                    if (!await _queue.Reader.WaitToReadAsync(_shutdown.Token).ConfigureAwait(false))
-                        return;
-                    if (_queue.Reader.TryRead(out var job))
-                        await ProcessJobAsync(job).ConfigureAwait(false);
+                    await ProcessJobAsync(job).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -1571,8 +1573,15 @@ public sealed class FileOperationService : IDisposable
 /// <summary>Limits transfer concurrency and reacts immediately to limit changes.</summary>
 internal sealed class ConcurrencyGate
 {
+    private sealed class Waiter
+    {
+        public TaskCompletionSource Completion { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public LinkedListNode<Waiter>? Node { get; set; }
+    }
+
     private readonly object _sync = new();
-    private readonly Queue<TaskCompletionSource> _waiters = new();
+    private readonly LinkedList<Waiter> _waiters = new();
     private int _running;
     private int _limit = 1;
 
@@ -1581,11 +1590,7 @@ internal sealed class ConcurrencyGate
         lock (_sync)
         {
             _limit = Math.Clamp(limit, 1, 4);
-            while (_running < _limit && _waiters.Count > 0)
-            {
-                _running++;
-                _waiters.Dequeue().TrySetResult();
-            }
+            SignalLocked();
         }
     }
 
@@ -1593,7 +1598,7 @@ internal sealed class ConcurrencyGate
     {
         while (true)
         {
-            Task wait;
+            Waiter waiter;
             lock (_sync)
             {
                 if (_running < _limit)
@@ -1602,12 +1607,34 @@ internal sealed class ConcurrencyGate
                     return;
                 }
 
-                var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                _waiters.Enqueue(completion);
-                wait = completion.Task;
+                waiter = new Waiter();
+                waiter.Node = _waiters.AddLast(waiter);
             }
 
-            await wait.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await waiter.Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+                lock (_sync)
+                {
+                    if (waiter.Node is not null)
+                    {
+                        _waiters.Remove(waiter.Node);
+                        waiter.Node = null;
+                    }
+                    else
+                    {
+                        // Exit/SetLimit already handed this waiter a slot.
+                        if (_running > 0)
+                            _running--;
+                        SignalLocked();
+                    }
+                }
+                throw;
+            }
         }
     }
 
@@ -1617,11 +1644,18 @@ internal sealed class ConcurrencyGate
         {
             if (_running > 0)
                 _running--;
-            if (_running < _limit && _waiters.Count > 0)
-            {
-                _running++;
-                _waiters.Dequeue().TrySetResult();
-            }
+            SignalLocked();
+        }
+    }
+
+    private void SignalLocked()
+    {
+        while (_running < _limit && _waiters.First is { } node)
+        {
+            _waiters.RemoveFirst();
+            node.Value.Node = null;
+            _running++;
+            node.Value.Completion.TrySetResult();
         }
     }
 }
