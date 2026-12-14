@@ -178,10 +178,11 @@ public sealed class FtpFileSystem : FileSystemBase
             await EnsureConnectedAsync(cancellationToken).ConfigureAwait(false);
             sourcePath = NormalizePath(sourcePath);
             destinationPath = NormalizePath(destinationPath);
-            if (await _client.DirectoryExists(sourcePath, cancellationToken).ConfigureAwait(false))
-                await _client.MoveDirectory(sourcePath, destinationPath, FtpRemoteExists.Overwrite, cancellationToken).ConfigureAwait(false);
-            else
-                await _client.MoveFile(sourcePath, destinationPath, FtpRemoteExists.Overwrite, cancellationToken).ConfigureAwait(false);
+            var moved = await _client.DirectoryExists(sourcePath, cancellationToken).ConfigureAwait(false)
+                ? await _client.MoveDirectory(sourcePath, destinationPath, FtpRemoteExists.Overwrite, cancellationToken).ConfigureAwait(false)
+                : await _client.MoveFile(sourcePath, destinationPath, FtpRemoteExists.Overwrite, cancellationToken).ConfigureAwait(false);
+            if (!moved)
+                throw new IOException(L10n.T("重命名失败"));
         }, cancellationToken);
 
     public override Task SetModifiedAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken = default)
