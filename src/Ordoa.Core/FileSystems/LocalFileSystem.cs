@@ -310,11 +310,45 @@ public sealed class LocalFileSystem : FileSystemBase
         {
             try
             {
-                var root = Path.GetPathRoot(NormalizePath(path));
-                if (string.IsNullOrEmpty(root))
-                    return SpaceInfo.Unknown;
-                var drive = new DriveInfo(root);
-                return drive.IsReady ? new SpaceInfo(drive.AvailableFreeSpace, drive.TotalSize) : SpaceInfo.Unknown;
+                var fullPath = NormalizePath(path);
+                if (IsWindows)
+                {
+                    var root = Path.GetPathRoot(fullPath);
+                    if (string.IsNullOrEmpty(root))
+                        return SpaceInfo.Unknown;
+                    var drive = new DriveInfo(root);
+                    return drive.IsReady
+                        ? new SpaceInfo(drive.AvailableFreeSpace, drive.TotalSize)
+                        : SpaceInfo.Unknown;
+                }
+
+                DriveInfo? best = null;
+                var bestLength = -1;
+                var comparison = IsCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                foreach (var candidate in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (!candidate.IsReady)
+                            continue;
+                        var root = Path.TrimEndingDirectorySeparator(candidate.RootDirectory.FullName);
+                        var prefix = root == "/" ? "/" : root + Path.DirectorySeparatorChar;
+                        var matches = root == "/"
+                            ? fullPath.StartsWith('/')
+                            : string.Equals(fullPath, root, comparison) ||
+                              fullPath.StartsWith(prefix, comparison);
+                        if (matches && root.Length > bestLength)
+                        {
+                            best = candidate;
+                            bestLength = root.Length;
+                        }
+                    }
+                    catch { /* drive disappeared */ }
+                }
+
+                return best is not null
+                    ? new SpaceInfo(best.AvailableFreeSpace, best.TotalSize)
+                    : SpaceInfo.Unknown;
             }
             catch
             {
