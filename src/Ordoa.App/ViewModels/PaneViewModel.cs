@@ -33,6 +33,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private IReadOnlyList<TrashEntry> _trashEntries = [];
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _searchCts;
+    private int _searchRequestVersion;
     private CancellationTokenSource? _thumbCts;
     private CancellationTokenSource? _gitCts;
     private FileSystemWatcher? _watcher;
@@ -2806,6 +2807,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         CancelSearch();
         _searchCts = new CancellationTokenSource();
         var cancellationToken = _searchCts.Token;
+        var requestVersion = ++_searchRequestVersion;
 
         IsSearchActive = true;
         OnPropertyChanged(nameof(ShowMiller));
@@ -2870,19 +2872,26 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
-            SearchStatus = L10n.Format("已停止 · {0} 个结果", count);
+            if (requestVersion == _searchRequestVersion)
+                SearchStatus = L10n.Format("已停止 · {0} 个结果", count);
         }
         catch (Exception ex)
         {
-            SearchStatus = L10n.T("搜索失败");
-            Toast(L10n.T("搜索失败"), ex.Message, true);
+            if (requestVersion == _searchRequestVersion)
+            {
+                SearchStatus = L10n.T("搜索失败");
+                Toast(L10n.T("搜索失败"), ex.Message, true);
+            }
         }
         finally
         {
-            IsSearching = false;
-            IsEmpty = !HasError && _searchResults.Count == 0;
-            EmptyHint = L10n.T("没有搜索结果");
-            OnPropertyChanged(nameof(ItemCountText));
+            if (requestVersion == _searchRequestVersion)
+            {
+                IsSearching = false;
+                IsEmpty = !HasError && _searchResults.Count == 0;
+                EmptyHint = L10n.T("没有搜索结果");
+                OnPropertyChanged(nameof(ItemCountText));
+            }
         }
     }
 
@@ -2897,6 +2906,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
     private void CancelSearch()
     {
+        _searchRequestVersion++;
         _searchCts?.Cancel();
         _searchCts?.Dispose();
         _searchCts = null;
