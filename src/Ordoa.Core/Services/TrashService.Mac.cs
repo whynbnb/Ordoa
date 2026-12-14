@@ -585,10 +585,12 @@ public sealed partial class TrashService
             {
                 if (!Directory.Exists(HomeTrashDirectory))
                     return;
+                var failed = false;
                 foreach (var path in Directory.EnumerateFileSystemEntries(HomeTrashDirectory))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (Path.GetFileName(path) is ".DS_Store" or ".localized")
+                    var name = Path.GetFileName(path);
+                    if (name is ".DS_Store" or ".localized")
                         continue;
                     try
                     {
@@ -596,9 +598,20 @@ public sealed partial class TrashService
                             Directory.Delete(path, true);
                         else
                             File.Delete(path);
+                        try
+                        {
+                            File.Delete(Path.Combine(HomeInfoDirectory, name + ".trashinfo"));
+                        }
+                        catch { /* best effort metadata cleanup */ }
                     }
-                    catch { /* keep emptying */ }
+                    catch
+                    {
+                        failed = true;
+                    }
                 }
+
+                if (failed)
+                    throw new IOException(L10n.T("清空回收站失败"));
             }, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
