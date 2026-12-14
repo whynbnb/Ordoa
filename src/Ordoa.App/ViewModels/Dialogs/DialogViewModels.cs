@@ -992,12 +992,14 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     public bool HasVolumes => Volumes.Count > 0;
 
     private bool _volumesLoaded;
+    private bool _volumesLoadedSuccessfully;
 
     public async Task LoadVolumesAsync(bool force = false)
     {
         if (_volumesLoaded && !force)
             return;
         _volumesLoaded = true;
+        _volumesLoadedSuccessfully = false;
 
         // Keep unsaved checkbox changes when reloading (for example after
         // toggling macOS hidden volumes).
@@ -1024,6 +1026,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
                         : !hidden.Contains(volume.MountPoint),
                 });
             }
+            _volumesLoadedSuccessfully = true;
         }
         catch
         {
@@ -1763,7 +1766,8 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
             .Select(section => section.Key)
             .ToList();
         settings.HiddenPlaces = Places.Where(place => !place.IsVisible).Select(place => place.Key).ToList();
-        settings.HiddenVolumes = Volumes.Where(volume => !volume.IsVisible).Select(volume => volume.Key).ToList();
+        if (_volumesLoadedSuccessfully)
+            settings.HiddenVolumes = Volumes.Where(volume => !volume.IsVisible).Select(volume => volume.Key).ToList();
         if (_fileSystems is not null)
             settings.HiddenConnections = Connections.Where(item => !item.IsVisible).Select(item => item.Id).ToList();
         return settings;
