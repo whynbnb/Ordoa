@@ -740,7 +740,7 @@ public sealed partial class TrashService
 
     private void PruneMacInfoFiles(IReadOnlyList<TrashEntry> entries)
     {
-        if (!Directory.Exists(HomeInfoDirectory))
+        if (!Directory.Exists(HomeInfoDirectory) || !Directory.Exists(HomeTrashDirectory))
             return;
 
         var names = entries.Select(entry => Path.GetFileName(entry.TrashPath))
