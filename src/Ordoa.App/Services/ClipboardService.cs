@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Ordoa.Core.Abstractions;
 using Ordoa.Core.FileSystems;
 using Ordoa.Core.Models;
@@ -46,7 +47,7 @@ public sealed class ClipboardService
                 if (!_hasExternal)
                 {
                     _hasExternal = true;
-                    Changed?.Invoke(this, EventArgs.Empty);
+                    RaiseChanged();
                 }
                 return;
             }
@@ -70,7 +71,7 @@ public sealed class ClipboardService
         if (_hasExternal != available)
         {
             _hasExternal = available;
-            Changed?.Invoke(this, EventArgs.Empty);
+            RaiseChanged();
         }
     }
 
@@ -78,7 +79,7 @@ public sealed class ClipboardService
     {
         _payload = new ClipboardPayload(sources, cut);
         await PublishAsync(_payload).ConfigureAwait(false);
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
     }
 
     public async Task<ClipboardPayload?> TryReadInternalAsync()
@@ -172,7 +173,7 @@ public sealed class ClipboardService
     {
         _payload = null;
         _hasExternal = false;
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
 
         var topLevel = _topLevel();
         var clipboard = topLevel?.Clipboard;
@@ -196,14 +197,22 @@ public sealed class ClipboardService
             await PublishAsync(copy).ConfigureAwait(false);
         }
         catch { /* ignore */ }
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
     }
 
     public void Clear()
     {
         _payload = null;
         _hasExternal = false;
-        Changed?.Invoke(this, EventArgs.Empty);
+        RaiseChanged();
+    }
+
+    private void RaiseChanged()
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+            Changed?.Invoke(this, EventArgs.Empty);
+        else
+            Dispatcher.UIThread.Post(() => Changed?.Invoke(this, EventArgs.Empty));
     }
 
     private async Task PublishAsync(ClipboardPayload payload)
