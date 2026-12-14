@@ -451,14 +451,18 @@ public sealed class SftpFileSystem : FileSystemBase
 
         if (file.IsDirectory && !file.IsSymbolicLink)
         {
-            if (!recursive)
+            var children = _client.ListDirectory(path)
+                .Where(child => child.Name is not ("." or ".."))
+                .ToList();
+            if (!recursive && children.Count > 0)
                 throw new IOException(L10n.T("目录不为空"));
-            foreach (var child in _client.ListDirectory(path))
+            if (recursive)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (child.Name is "." or "..")
-                    continue;
-                DeleteCore(Combine(path, child.Name), true, cancellationToken);
+                foreach (var child in children)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    DeleteCore(Combine(path, child.Name), true, cancellationToken);
+                }
             }
             _client.DeleteDirectory(path);
         }
