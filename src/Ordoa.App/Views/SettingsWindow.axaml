@@ -591,6 +591,17 @@
                       IsChecked="{Binding ShowTransferPreview, Mode=TwoWay}" />
             <CheckBox Content="{loc:Tr 远程文件在外部修改后自动回传}"
                       IsChecked="{Binding UploadRemoteEdits, Mode=TwoWay}" />
+            <CheckBox Content="{loc:Tr 复制到其他文件系统时忽略匹配的文件与文件夹}"
+                      IsChecked="{Binding CopyIgnoreOnOtherFileSystems, Mode=TwoWay}" />
+            <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+              <TextBlock Text="{loc:Tr 忽略规则}" Classes="fieldlabel" VerticalAlignment="Top"
+                         Margin="0,6,0,0" />
+              <TextBox Grid.Column="1" Text="{Binding CopyIgnorePatternsText, Mode=TwoWay}"
+                       AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                       FontFamily="{DynamicResource MonoFontFamily}" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="fieldhint" TextWrapping="Wrap"
+                         Text="{loc:Tr 每行一个文件名或相对路径 glob，支持 * 和 ?；例如 .DS_Store、._*、*.tmp 或 node_modules/。macOS 默认开启；仅在复制到不同文件系统时生效。}" />
+            </Grid>
             <Grid ColumnDefinitions="120,140,*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
               <TextBlock Text="{loc:Tr 并发任务}" Classes="fieldlabel" />
               <NumericUpDown Grid.Column="1" Minimum="1" Maximum="4" Increment="1" FormatString="0"

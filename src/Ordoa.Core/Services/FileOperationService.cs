@@ -582,6 +582,10 @@ public sealed class FileOperationService : IDisposable
             SetState(item, OperationState.Running);
         tracker.Report(true);
 
+        var settings = _settings?.Current;
+        var ignoreRules = !move && (settings?.CopyIgnoreOnOtherFileSystems ?? OperatingSystem.IsMacOS())
+            ? new CopyIgnoreRules(settings?.CopyIgnorePatterns ?? CopyIgnoreRules.DefaultPatterns)
+            : null;
         var errors = new List<string>();
         var succeeded = 0;
         var conflictContext = new ConflictContext
@@ -597,6 +601,15 @@ public sealed class FileOperationService : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             await item.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
             tracker.StartSource(source.Name);
+            var ignore = ignoreRules is not null && CopyIgnoreRules.IsAcrossFileSystems(
+                source.FileSystem, source.Path, destinationFileSystem, destinationDirectory)
+                ? ignoreRules
+                : null;
+            if (ignore?.IsIgnored(source.Name, source.IsDirectory) == true)
+            {
+                tracker.SkipSource(source.IsDirectory ? 0 : source.Entry.Size, source.IsDirectory ? 0 : 1);
+                continue;
+            }
 
             try
             {
@@ -642,7 +655,7 @@ public sealed class FileOperationService : IDisposable
                 if (source.IsDirectory && !source.Entry.IsSymlink)
                 {
                     sourceHadError = await CopyDirectoryAsync(source, plan, destinationFileSystem, tracker, conflictContext,
-                        errors, cancellationToken).ConfigureAwait(false);
+                        ignore, string.Empty, errors, cancellationToken).ConfigureAwait(false);
                 }
                 else if (source.IsDirectory && source.Entry.IsSymlink && (!source.FileSystem.IsLocal || !destinationFileSystem.IsLocal))
                 {
@@ -688,7 +701,8 @@ public sealed class FileOperationService : IDisposable
 
     private async Task<bool> CopyDirectoryAsync(OperationSource source, DestinationPlan plan,
         IFileSystem destinationFileSystem, JobTracker tracker, ConflictContext conflictContext,
-        List<string> errors, CancellationToken cancellationToken)
+        CopyIgnoreRules? ignoreRules, string relativeDirectory, List<string> errors,
+        CancellationToken cancellationToken)
     {
         var hadError = false;
         var destinationExisted = await destinationFileSystem
@@ -759,6 +773,15 @@ public sealed class FileOperationService : IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await tracker.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
+                var childRelativePath = relativeDirectory.Length == 0
+                    ? child.Name
+                    : relativeDirectory + "/" + child.Name;
+                if (ignoreRules?.IsIgnored(childRelativePath, child.IsDirectory) == true)
+                {
+                    tracker.SkipSource(child.IsDirectory ? 0 : child.Size, child.IsDirectory ? 0 : 1);
+                    continue;
+                }
+
                 var childSource = new OperationSource(source.FileSystem, child);
                 var childDestination = destinationFileSystem.Combine(plan.Destination, child.Name);
                 try
@@ -772,7 +795,8 @@ public sealed class FileOperationService : IDisposable
                     if (child.IsDirectory && !child.IsSymlink)
                     {
                         var childHadError = await CopyDirectoryAsync(childSource, childPlan, destinationFileSystem,
-                            tracker, conflictContext, errors, cancellationToken).ConfigureAwait(false);
+                            tracker, conflictContext, ignoreRules, childRelativePath, errors, cancellationToken)
+                            .ConfigureAwait(false);
                         hadError |= childHadError;
                     }
                     else if (child.IsDirectory && child.IsSymlink &&

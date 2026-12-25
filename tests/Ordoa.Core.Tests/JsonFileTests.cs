@@ -27,6 +27,8 @@ public sealed class JsonFileTests
                 ContextMenuTopLevelAdvancedItems = ["tools", "pasteLink"],
                 WindowsShellIntegrationEnabled = true,
                 MacFinderServiceEnabled = true,
+                CopyIgnoreOnOtherFileSystems = false,
+                CopyIgnorePatterns = ["*.tmp", ".DS_Store"],
                 ColumnOrder =
                 [
                     nameof(FileListColumn.Name),
@@ -94,6 +96,8 @@ public sealed class JsonFileTests
             Assert.Equal(["tools", "pasteLink"], loaded.ContextMenuTopLevelAdvancedItems);
             Assert.True(loaded.WindowsShellIntegrationEnabled);
             Assert.True(loaded.MacFinderServiceEnabled);
+            Assert.False(loaded.CopyIgnoreOnOtherFileSystems);
+            Assert.Equal(["*.tmp", ".DS_Store"], loaded.CopyIgnorePatterns);
             Assert.Equal(7, loaded.ColumnOrder.Count);
             Assert.Equal(nameof(FileListColumn.Owner), loaded.ColumnOrder[1]);
             Assert.Equal(91, loaded.ColumnWidths["Size"]);

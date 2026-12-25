@@ -112,6 +112,7 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - The transfer panel expands automatically only for lengthy operations, so quick moves/deletes of small files do not interrupt browsing; transfers can be paused, resumed, and cancelled.
 - Retries are per-file: failed items stay in the transfer panel, can be expanded, and only the failed files are retried instead of the whole batch.
 - After copying, Ordoa verifies the destination file size by default; Settings can switch to SHA-256 or disable verification. Files that fail verification are marked and can be retried.
+- Cross-filesystem copies can ignore matching file/folder rules (one glob per line, supporting `*` and `?`; macOS enables this by default and ignores `.DS_Store` and `._*`). Toggle or customize the rules in Settings → Browsing → Transfer.
 - Settings can limit transfer speed (MB/s) and the number of concurrent transfer jobs (1–4); the speed limit is shared by all transfers.
 - Transfer journal: unfinished copy/move requests are persisted and requeued after a restart. A resumed operation restarts the affected file copy; it does not resume a partially written file at a byte offset.
 - The operation history window records this session's copies, moves, deletes, trash operations, and restores, including success/failure counts and error details.

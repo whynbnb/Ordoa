@@ -235,6 +235,10 @@ public sealed class AppSettings
     public Dictionary<string, int> PaletteUsage { get; set; } = [];
     /// <summary>How copied files are verified after the transfer completes.</summary>
     public CopyVerificationMode CopyVerification { get; set; } = CopyVerificationMode.Size;
+    /// <summary>Ignore matching metadata/custom rules when copying to a different filesystem.</summary>
+    public bool CopyIgnoreOnOtherFileSystems { get; set; } = OperatingSystem.IsMacOS();
+    /// <summary>File name or relative-path globs ignored during cross-filesystem copies.</summary>
+    public List<string> CopyIgnorePatterns { get; set; } = [".DS_Store", "._*"];
     /// <summary>Show a conflict summary before a batch copy or move starts.</summary>
     public bool ShowTransferPreview { get; set; } = true;
     /// <summary>Upload local edits back to remote files opened from a remote pane.</summary>
@@ -353,6 +357,7 @@ public sealed class AppSettings
         clone.ColumnWidths = new Dictionary<string, double>(ColumnWidths, StringComparer.Ordinal);
         clone.SearchIndexRoots = [.. SearchIndexRoots];
         clone.SearchIndexExcludes = [.. SearchIndexExcludes];
+        clone.CopyIgnorePatterns = [.. (CopyIgnorePatterns ?? [])];
         clone.TerminalPreferences = (TerminalPreferences ?? [])
             .Where(preference => preference is not null)
             .Select(preference => preference.Clone())
@@ -474,6 +479,12 @@ public sealed class SettingsService
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Select(value => value.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        Current.CopyIgnorePatterns = (Current.CopyIgnorePatterns ?? [])
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(200)
             .ToList();
         Current.ColumnOrder = (Current.ColumnOrder ?? [])
             .Where(value => Enum.TryParse<FileListColumn>(value, ignoreCase: true, out _))

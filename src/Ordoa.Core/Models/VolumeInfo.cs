@@ -68,6 +68,90 @@ public static class VolumeService
         }
     }
 
+    /// <summary>Returns the longest matching mount point for a local path.</summary>
+    public static string GetMountPointForPath(string path)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(path))
+                return "/";
+            var full = Path.GetFullPath(path);
+            if (OperatingSystem.IsWindows())
+                return NormalizeMountPoint(Path.GetPathRoot(full) ?? full);
+
+            if (OperatingSystem.IsLinux() && File.Exists("/proc/self/mounts"))
+            {
+                string? best = null;
+                foreach (var line in File.ReadLines("/proc/self/mounts"))
+                {
+                    var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length < 2)
+                        continue;
+
+                    var mountPoint = NormalizeMountPoint(UnescapeMount(parts[1]));
+                    if (!IsPathWithinMount(full, mountPoint, StringComparison.Ordinal))
+                        continue;
+                    if (best is null || mountPoint.Length > best.Length)
+                        best = mountPoint;
+                }
+
+                return best ?? NormalizeMountPoint(Path.GetPathRoot(full) ?? "/");
+            }
+
+            if (OperatingSystem.IsMacOS())
+            {
+                var comparison = StringComparison.OrdinalIgnoreCase;
+                string? best = null;
+                foreach (var drive in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        var mountPoint = NormalizeMountPoint(drive.RootDirectory.FullName);
+                        if (!IsPathWithinMount(full, mountPoint, comparison))
+                            continue;
+                        if (best is null || mountPoint.Length > best.Length)
+                            best = mountPoint;
+                    }
+                    catch
+                    {
+                        // Ignore drives that disappear while enumerating.
+                    }
+                }
+
+                return best ?? NormalizeMountPoint(Path.GetPathRoot(full) ?? "/");
+            }
+
+            return NormalizeMountPoint(Path.GetPathRoot(full) ?? full);
+        }
+        catch
+        {
+            return path;
+        }
+    }
+
+    private static string NormalizeMountPoint(string mountPoint)
+    {
+        if (string.IsNullOrWhiteSpace(mountPoint))
+            return "/";
+        if (mountPoint == "/")
+            return "/";
+        var trimmed = mountPoint.TrimEnd('/', '\\');
+        if (trimmed.Length == 0)
+            return "/";
+        if (OperatingSystem.IsWindows() && trimmed.Length == 2 && trimmed[1] == ':')
+            return trimmed + "\\";
+        return trimmed;
+    }
+
+    private static bool IsPathWithinMount(string path, string mountPoint, StringComparison comparison)
+    {
+        if (mountPoint == "/")
+            return path.StartsWith('/');
+        if (!path.StartsWith(mountPoint, comparison))
+            return false;
+        return path.Length == mountPoint.Length || path[mountPoint.Length] == '/';
+    }
+
     private static IReadOnlyList<VolumeInfo> GetLinuxVolumes()
     {
         const string mountsFile = "/proc/self/mounts";
