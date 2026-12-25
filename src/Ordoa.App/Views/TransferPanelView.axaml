@@ -88,7 +88,7 @@
                       </StackPanel>
                     </Grid>
                     <TextBlock Text="{Binding Error}" Classes="tiny" Foreground="{DynamicResource ErrorBrush}"
-                               TextWrapping="Wrap" MaxLines="2" IsVisible="{Binding ShowError}" />
+                               TextWrapping="Wrap" IsVisible="{Binding ShowError}" />
                     <Button Classes="ghost" Padding="4,1" FontSize="10.5" HorizontalAlignment="Left"
                             IsVisible="{Binding HasFailures}" ToolTip.Tip="{loc:Tr 查看失败项}">
                       <StackPanel Orientation="Horizontal" Spacing="4">
@@ -99,13 +99,17 @@
                       </StackPanel>
                       <Button.Flyout>
                         <Flyout Placement="Top">
-                          <ItemsControl ItemsSource="{Binding Failures}" MaxWidth="460">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{Binding}" Classes="tiny" TextWrapping="Wrap" Margin="0,2" />
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
+                          <ScrollViewer MaxWidth="640" MaxHeight="320" VerticalScrollBarVisibility="Auto"
+                                        HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Failures}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <SelectableTextBlock Text="{Binding}" Classes="tiny" TextWrapping="Wrap"
+                                                       Margin="0,2" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </ScrollViewer>
                         </Flyout>
                       </Button.Flyout>
                     </Button>

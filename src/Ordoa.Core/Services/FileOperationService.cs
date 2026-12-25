@@ -593,6 +593,7 @@ public sealed class FileOperationService : IDisposable
         {
             var source = entry.Source;
             var destinationDirectory = entry.DestinationDirectory;
+            var destinationPath = destinationFileSystem.Combine(destinationDirectory, source.Name);
             cancellationToken.ThrowIfCancellationRequested();
             await item.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
             tracker.StartSource(source.Name);
@@ -603,11 +604,13 @@ public sealed class FileOperationService : IDisposable
                     conflictContext, cancellationToken).ConfigureAwait(false);
                 if (plan.Skip)
                     continue;
+                destinationPath = plan.Destination;
 
                 if (source.IsDirectory && source.FileSystem.Id == destinationFileSystem.Id &&
                     IsInside(plan.Destination, source.Path, destinationFileSystem))
                 {
-                    errors.Add(L10n.Format("{0}: 不能将文件夹复制到自身或其子目录", source.Name));
+                    errors.Add(FormatFailure(source.Path, plan.Destination,
+                        L10n.T("不能将文件夹复制到自身或其子目录")));
                     continue;
                 }
 
@@ -639,12 +642,14 @@ public sealed class FileOperationService : IDisposable
                 if (source.IsDirectory && !source.Entry.IsSymlink)
                 {
                     sourceHadError = await CopyDirectoryAsync(source, plan, destinationFileSystem, tracker, conflictContext,
-                        cancellationToken).ConfigureAwait(false);
+                        errors, cancellationToken).ConfigureAwait(false);
                 }
                 else if (source.IsDirectory && source.Entry.IsSymlink && (!source.FileSystem.IsLocal || !destinationFileSystem.IsLocal))
                 {
                     sourceHadError = true;
-                    errors.Add(L10n.Format("{0}: 无法复制远程符号链接目录", source.Name));
+                    const string message = "无法复制远程符号链接目录";
+                    errors.Add(FormatFailure(source.Path, plan.Destination, L10n.T(message)));
+                    tracker.FailTransfer(source, destinationDirectory, L10n.T(message));
                 }
                 else
                 {
@@ -656,11 +661,7 @@ public sealed class FileOperationService : IDisposable
                     await source.FileSystem.DeleteAsync(source.Path, source.IsDirectory, cancellationToken).ConfigureAwait(false);
                 }
 
-                if (sourceHadError)
-                {
-                    errors.Add(L10n.Format("{0}: 部分项目未能复制", source.Name));
-                }
-                else
+                if (!sourceHadError)
                 {
                     succeeded++;
                     var copiedEntry = source.IsDirectory
@@ -674,7 +675,7 @@ public sealed class FileOperationService : IDisposable
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                errors.Add($"{source.Name}: {ex.Message}");
+                errors.Add(FormatFailure(source.Path, destinationPath, ex.Message));
                 tracker.FailTransfer(source, destinationDirectory, ex.Message);
                 Log.Warn($"复制项目失败: {source.Path}", ex);
             }
@@ -687,7 +688,7 @@ public sealed class FileOperationService : IDisposable
 
     private async Task<bool> CopyDirectoryAsync(OperationSource source, DestinationPlan plan,
         IFileSystem destinationFileSystem, JobTracker tracker, ConflictContext conflictContext,
-        CancellationToken cancellationToken)
+        List<string> errors, CancellationToken cancellationToken)
     {
         var hadError = false;
         var destinationExisted = await destinationFileSystem
@@ -750,6 +751,7 @@ public sealed class FileOperationService : IDisposable
                 Log.Warn($"读取目录失败: {source.Path}", ex);
                 tracker.FailSource();
                 tracker.FailTransfer(source, destinationFileSystem.GetParent(plan.Destination), ex.Message);
+                errors.Add(FormatFailure(source.Path, plan.Destination, ex.Message));
                 return await RollbackAsync().ConfigureAwait(false);
             }
 
@@ -758,17 +760,19 @@ public sealed class FileOperationService : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 await tracker.WaitIfPausedAsync(cancellationToken).ConfigureAwait(false);
                 var childSource = new OperationSource(source.FileSystem, child);
+                var childDestination = destinationFileSystem.Combine(plan.Destination, child.Name);
                 try
                 {
                     var childPlan = await PlanDestinationAsync(childSource, child.Name, destinationFileSystem,
                         plan.Destination, conflictContext, cancellationToken).ConfigureAwait(false);
                     if (childPlan.Skip)
                         continue;
+                    childDestination = childPlan.Destination;
 
                     if (child.IsDirectory && !child.IsSymlink)
                     {
                         var childHadError = await CopyDirectoryAsync(childSource, childPlan, destinationFileSystem,
-                            tracker, conflictContext, cancellationToken).ConfigureAwait(false);
+                            tracker, conflictContext, errors, cancellationToken).ConfigureAwait(false);
                         hadError |= childHadError;
                     }
                     else if (child.IsDirectory && child.IsSymlink &&
@@ -776,6 +780,9 @@ public sealed class FileOperationService : IDisposable
                     {
                         hadError = true;
                         tracker.FailSource();
+                        const string message = "无法复制远程符号链接目录";
+                        errors.Add(FormatFailure(childSource.Path, childPlan.Destination, L10n.T(message)));
+                        tracker.FailTransfer(childSource, plan.Destination, L10n.T(message));
                         Log.Warn($"跳过远程符号链接目录: {child.Path}");
                     }
                     else
@@ -790,6 +797,7 @@ public sealed class FileOperationService : IDisposable
                     hadError = true;
                     tracker.FailSource();
                     tracker.FailTransfer(childSource, plan.Destination, ex.Message);
+                    errors.Add(FormatFailure(childSource.Path, childDestination, ex.Message));
                     Log.Warn($"复制子项目失败: {child.Path}", ex);
                 }
             }
@@ -937,6 +945,9 @@ public sealed class FileOperationService : IDisposable
         if (!string.Equals(sourceHash, destinationHash, StringComparison.OrdinalIgnoreCase))
             throw new IOException(L10n.Format("复制后 SHA-256 校验失败：{0}", source.Name));
     }
+
+    private static string FormatFailure(string sourcePath, string destinationPath, string message)
+        => $"{sourcePath} → {destinationPath}: {message}";
 
     private static string CreateTempSiblingPath(IFileSystem fileSystem, string destinationPath)
     {

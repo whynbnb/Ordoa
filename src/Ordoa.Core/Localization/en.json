@@ -488,6 +488,8 @@
  "无法读取回收站信息文件": "Unable to read the trash info file",
  "找不到保存的远程连接": "Saved remote connection not found",
  "{0} 不支持{1}": "{0} does not support {1}",
+ "不能将文件夹复制到自身或其子目录": "Cannot copy a folder into itself or its subfolder",
+ "无法复制远程符号链接目录": "Cannot copy a remote symbolic link directory",
  "{0}: 不能将文件夹复制到自身或其子目录": "{0}: cannot copy a folder into itself or a subfolder",
  "{0}: 无法复制远程符号链接目录": "{0}: cannot copy a remote symbolic link directory",
  "{0}: 部分项目未能复制": "{0}: some items could not be copied",

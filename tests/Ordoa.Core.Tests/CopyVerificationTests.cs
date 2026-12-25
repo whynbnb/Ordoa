@@ -1,3 +1,4 @@
+using Ordoa.Core.Abstractions;
 using Ordoa.Core.FileSystems;
 using Ordoa.Core.Models;
 using Ordoa.Core.Services;
@@ -127,6 +128,92 @@ public sealed class CopyVerificationTests : IDisposable
         Assert.Single(operation.Failures);
         Assert.Equal(1, operation.FailedTransferCount);
         Assert.True(operation.CanRetry);
+    }
+
+    [Fact]
+    public async Task DirectoryCopyFailureListsFailingFilePathAndReason()
+    {
+        var sourceDirectory = Path.Combine(_root, "source", "bundle");
+        Directory.CreateDirectory(sourceDirectory);
+        await File.WriteAllTextAsync(Path.Combine(sourceDirectory, "ok.txt"), "ok");
+        var blockedPath = Path.Combine(sourceDirectory, ".DS_Store");
+        await File.WriteAllTextAsync(blockedPath, "blocked");
+
+        using var service = new FileOperationService(new TrashService());
+        var destinationFileSystem = new BlockedWriteFileSystem(".DS_Store");
+        var operation = service.Copy([Source(sourceDirectory)], destinationFileSystem,
+            Path.Combine(_root, "destination"), move: false);
+
+        await WaitForCompletionAsync(operation);
+
+        Assert.Equal(OperationState.Failed, operation.State);
+        Assert.Equal(1, operation.FailureCount);
+        var failure = Assert.Single(operation.Failures);
+        Assert.Contains(blockedPath, failure);
+        Assert.Contains(".DS_Store", failure);
+        Assert.Contains("denied", failure, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("部分项目未能复制", failure);
+        Assert.Equal(1, operation.FailedTransferCount);
+    }
+
+    private sealed class BlockedWriteFileSystem : IFileSystem
+    {
+        private readonly LocalFileSystem _inner = LocalFileSystem.Instance;
+        private readonly string _blockedName;
+
+        public BlockedWriteFileSystem(string blockedName) => _blockedName = blockedName;
+
+        public string Id => "blocked-write-test";
+        public string Scheme => _inner.Scheme;
+        public string DisplayName => _inner.DisplayName;
+        public bool IsLocal => true;
+        public bool IsCaseSensitive => _inner.IsCaseSensitive;
+        public FileSystemCapabilities Capabilities => _inner.Capabilities;
+        public string RootPath => _inner.RootPath;
+
+        public string NormalizePath(string path) => _inner.NormalizePath(path);
+        public string Combine(string directory, string name) => _inner.Combine(directory, name);
+        public string GetParent(string path) => _inner.GetParent(path);
+        public string GetName(string path) => _inner.GetName(path);
+        public bool IsRoot(string path) => _inner.IsRoot(path);
+        public string GetDisplayPath(string path) => _inner.GetDisplayPath(path);
+        public Task<IReadOnlyList<FileEntry>> ListAsync(string path, CancellationToken cancellationToken = default)
+            => _inner.ListAsync(path, cancellationToken);
+        public Task<FileEntry?> GetEntryAsync(string path, CancellationToken cancellationToken = default)
+            => _inner.GetEntryAsync(path, cancellationToken);
+        public Task<bool> ExistsAsync(string path, CancellationToken cancellationToken = default)
+            => _inner.ExistsAsync(path, cancellationToken);
+        public Task<Stream> OpenReadAsync(string path, CancellationToken cancellationToken = default)
+            => _inner.OpenReadAsync(path, cancellationToken);
+
+        public Task<Stream> OpenWriteAsync(string path, bool overwrite, long? expectedLength = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (string.Equals(_inner.GetName(path), _blockedName, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
+            return _inner.OpenWriteAsync(path, overwrite, expectedLength, cancellationToken);
+        }
+
+        public Task CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
+            => _inner.CreateDirectoryAsync(path, cancellationToken);
+        public Task DeleteAsync(string path, bool recursive, CancellationToken cancellationToken = default)
+            => _inner.DeleteAsync(path, recursive, cancellationToken);
+        public Task MoveAsync(string sourcePath, string destinationPath, CancellationToken cancellationToken = default)
+        {
+            if (string.Equals(_inner.GetName(destinationPath), _blockedName, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException($"Access to the path '{destinationPath}' is denied.");
+            return _inner.MoveAsync(sourcePath, destinationPath, cancellationToken);
+        }
+        public Task CopyFileAsync(string sourcePath, string destinationPath, bool overwrite,
+            IProgress<long>? progress = null, CancellationToken cancellationToken = default)
+            => _inner.CopyFileAsync(sourcePath, destinationPath, overwrite, progress, cancellationToken);
+        public Task SetModifiedAsync(string path, DateTimeOffset modified, CancellationToken cancellationToken = default)
+            => _inner.SetModifiedAsync(path, modified, cancellationToken);
+        public Task SetUnixModeAsync(string path, UnixFileMode mode, CancellationToken cancellationToken = default)
+            => _inner.SetUnixModeAsync(path, mode, cancellationToken);
+        public Task<SpaceInfo> GetSpaceAsync(string path, CancellationToken cancellationToken = default)
+            => _inner.GetSpaceAsync(path, cancellationToken);
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private static OperationSource Source(string path)
