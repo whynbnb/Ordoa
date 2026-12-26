@@ -143,7 +143,7 @@
       <Setter Property="Margin" Value="3,0,0,0" />
     </Style>
     <Style Selector="Button.caption">
-      <Setter Property="Width" Value="42" />
+      <Setter Property="Width" Value="36" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Background" Value="Transparent" />
@@ -329,27 +329,35 @@
                       IsVisible="{Binding ShowWindowCaptionButtons}">
             <Button Classes="caption" Click="OnMinimizeWindowClick" ToolTip.Tip="{loc:Tr 最小化}">
               <Panel Width="18" Height="18">
-                <Ellipse Classes="captionhover" Width="18" Height="18" />
-                <Path Classes="captionglyph" Data="{StaticResource IconMinimizeWindow}" Width="18" Height="18"
-                      Stretch="Uniform" />
+                <Ellipse Classes="captionhover" Width="16" Height="16" />
+                <Viewbox Width="18" Height="18" Stretch="Uniform">
+                  <Path Classes="captionglyph" Data="{StaticResource IconMinimizeWindow}" Width="36" Height="36"
+                        Stretch="None" />
+                </Viewbox>
               </Panel>
             </Button>
             <Button Classes="caption" Click="OnMaximizeRestoreWindowClick" ToolTip.Tip="{loc:Tr 最大化 / 还原}">
               <Panel Width="18" Height="18">
-                <Ellipse Classes="captionhover" Width="18" Height="18" />
-                <Path Classes="captionglyph" Data="{StaticResource IconMaximizeWindow}" Width="18" Height="18"
-                      Stretch="Uniform"
-                      IsVisible="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Normal}}" />
-                <Path Classes="captionglyph" Data="{StaticResource IconRestoreWindow}" Width="18" Height="18"
-                      Stretch="Uniform"
-                      IsVisible="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Maximized}}" />
+                <Ellipse Classes="captionhover" Width="16" Height="16" />
+                <Viewbox Width="18" Height="18" Stretch="Uniform">
+                  <Panel Width="36" Height="36">
+                    <Path Classes="captionglyph" Data="{StaticResource IconMaximizeWindow}" Width="36" Height="36"
+                          Stretch="None"
+                          IsVisible="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Normal}}" />
+                    <Path Classes="captionglyph" Data="{StaticResource IconRestoreWindow}" Width="36" Height="36"
+                          Stretch="None"
+                          IsVisible="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Maximized}}" />
+                  </Panel>
+                </Viewbox>
               </Panel>
             </Button>
             <Button Classes="caption close" Click="OnCloseWindowClick" ToolTip.Tip="{loc:Tr 关闭}">
               <Panel Width="18" Height="18">
-                <Ellipse Classes="captionhover" Width="18" Height="18" />
-                <Path Classes="captionglyph" Data="{StaticResource IconCloseWindow}" Width="18" Height="18"
-                      Stretch="Uniform" />
+                <Ellipse Classes="captionhover" Width="16" Height="16" />
+                <Viewbox Width="18" Height="18" Stretch="Uniform">
+                  <Path Classes="captionglyph" Data="{StaticResource IconCloseWindow}" Width="36" Height="36"
+                        Stretch="None" />
+                </Viewbox>
               </Panel>
             </Button>
           </StackPanel>

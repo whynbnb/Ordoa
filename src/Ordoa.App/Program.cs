@@ -10,11 +10,13 @@ internal static class Program
 {
     public static string[] StartupArguments { get; private set; } = [];
     public static bool IsFileManagerService { get; private set; }
+    private static bool _forceWaylandClientSide = true;
 
     [STAThread]
     public static int Main(string[] args)
     {
         var settings = JsonFile.Load<AppSettings>(AppPaths.SettingsFile) ?? new AppSettings();
+        _forceWaylandClientSide = !settings.UseSystemWindowFrame;
         var request = ActivationRequest.Parse(args);
         L10n.SetLanguage(settings.Language);
 
@@ -70,7 +72,19 @@ internal static class Program
         // 在 Wayland 会话中优先使用原生 Wayland 后端；
         // 没有可用的合成器或非 Linux 平台时自动回退到 X11/Win32/macOS。
         if (Environment.GetEnvironmentVariable("ORDOA_NO_WAYLAND") is null)
+        {
+            // Avoid briefly negotiating server-side decorations with KWin
+            // before the immersive title bar is applied. This is fixed for
+            // the process lifetime; switching back to the system title bar
+            // requires a restart, which the UI warns about.
+#pragma warning disable AVALONIA_WAYLAND_FORCE_CSD
+            builder = builder.With(new WaylandPlatformOptions
+            {
+                ForceDrawnDecorations = _forceWaylandClientSide,
+            });
+#pragma warning restore AVALONIA_WAYLAND_FORCE_CSD
             builder = builder.UseWaylandWithFallback();
+        }
 
         return builder
             .WithInterFont()
