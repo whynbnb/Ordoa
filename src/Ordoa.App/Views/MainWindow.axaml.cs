@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private Border? _dragTabBorder;
     private Point _tabDragStart;
     private bool _tabDragging;
+    private readonly Dictionary<Key, Action> _pendingKeyActions = [];
 
     public MainWindow()
     {
@@ -54,7 +55,9 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         Resized += OnResized;
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnWindowKeyUp, RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _pendingKeyActions.Clear();
     }
 
     /// <summary>Mouse back/forward buttons navigate the pane under the pointer.</summary>
@@ -563,6 +566,28 @@ public partial class MainWindow : Window
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
         => UiAsync.Run(() => OnWindowKeyDownAsync(sender, e));
 
+    private void OnWindowKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (!_pendingKeyActions.Remove(e.Key, out var action))
+            return;
+        action();
+        e.Handled = true;
+    }
+
+    private void DeferKeyAction(Key key, Action action)
+        => _pendingKeyActions[key] = action;
+
+    /// <summary>
+    /// Keyboard shortcuts that can open a modal dialog must wait for the key
+    /// release. Opening the dialog on key-down disables this window before
+    /// Wayland delivers the keyboard leave event, which leaves the platform
+    /// key-repeat timer running against a disabled window and makes the same
+    /// shortcut fire again immediately after the dialog closes.
+    /// </summary>
+    private static bool DefersUntilKeyUp(string shortcut) => shortcut is
+        "openWith" or "batchRename" or "settings" or "newFolder" or "about" or
+        "rename" or "delete" or "permanentDelete" or "open" or "paste";
+
     private async Task OnWindowKeyDownAsync(object? sender, KeyEventArgs e)
     {
         if (_viewModel is null)
@@ -572,6 +597,13 @@ public partial class MainWindow : Window
         // behind them (which used to open duplicate dialogs on key repeat).
         if (App.Services?.Dialogs.HasOpenDialogFor(this) == true)
             return;
+
+        // Ignore auto-repeat while a deferred key action is waiting for key-up.
+        if (_pendingKeyActions.ContainsKey(e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
 
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -594,7 +626,7 @@ public partial class MainWindow : Window
                     e.Handled = true;
                     return;
                 case Key.Enter:
-                    _ = _viewModel.ExecuteSelectedPaletteCommandAsync();
+                    DeferKeyAction(e.Key, () => UiAsync.Run(_viewModel.ExecuteSelectedPaletteCommandAsync));
                     e.Handled = true;
                     return;
             }
@@ -613,7 +645,7 @@ public partial class MainWindow : Window
                     e.Handled = true;
                     return;
                 case Key.Enter:
-                    Run(_viewModel.OpenPreviewedAsync);
+                    DeferKeyAction(e.Key, () => Run(_viewModel.OpenPreviewedAsync));
                     e.Handled = true;
                     return;
             }
@@ -631,7 +663,11 @@ public partial class MainWindow : Window
 
         if (_viewModel.Services.Shortcuts.TryMatch(e, OperatingSystem.IsMacOS(), out var shortcut))
         {
-            ExecuteShortcut(shortcut, _viewModel.ActivePane);
+            var pane = _viewModel.ActivePane;
+            if (DefersUntilKeyUp(shortcut))
+                DeferKeyAction(e.Key, () => ExecuteShortcut(shortcut, pane));
+            else
+                ExecuteShortcut(shortcut, pane);
             e.Handled = true;
             return;
         }
@@ -681,7 +717,9 @@ public partial class MainWindow : Window
                     e.Handled = true;
                     return;
                 case Key.Enter:
-                    _ = active?.PropertiesAsync();
+                    var propertiesPane = active;
+                    DeferKeyAction(e.Key, () => Run(() =>
+                        propertiesPane is null ? Task.CompletedTask : propertiesPane.PropertiesAsync()));
                     e.Handled = true;
                     return;
             }
