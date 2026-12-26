@@ -81,6 +81,8 @@ public partial class PaneView : UserControl
         AddHandler(PointerReleasedEvent, OnAnyPointerReleased, RoutingStrategies.Tunnel);
         FileList.AddHandler(PointerPressedEvent, OnListPointerPressedTunnel, RoutingStrategies.Tunnel);
         FileGrid.AddHandler(PointerPressedEvent, OnListPointerPressedTunnel, RoutingStrategies.Tunnel);
+        FileList.AddHandler(KeyDownEvent, OnFileListKeyDown, RoutingStrategies.Tunnel);
+        FileGrid.AddHandler(KeyDownEvent, OnFileListKeyDown, RoutingStrategies.Tunnel);
         FileList.ContainerPrepared += OnFileListContainerPrepared;
         FileGrid.LayoutUpdated += (_, _) => UpdateGridMetrics();
     }
@@ -203,6 +205,12 @@ public partial class PaneView : UserControl
         _dropEffect = DragDropEffects.None;
     }
 
+    private void OnFileListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is ListBox list)
+            list.AutoScrollToSelectedItem = true;
+    }
+
     /// <summary>
     /// Avalonia collapses a multi-selection as soon as one of its items is
     /// pressed. Snapshot the selection before that happens so a group drag can
@@ -213,6 +221,7 @@ public partial class PaneView : UserControl
         _dragSelection = null;
         if (_pane is null || sender is not ListBox list)
             return;
+        list.AutoScrollToSelectedItem = true;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             return;
         if (GetItemAt(e.Source) is not { } item || item.IsGroupHeader)
@@ -340,7 +349,17 @@ public partial class PaneView : UserControl
     {
         if (state is not { } viewport)
             return;
-        Dispatcher.UIThread.Post(() => ApplyViewportState(viewport, 3), DispatcherPriority.ContextIdle);
+        if (_pane?.ShowMiller == true)
+        {
+            // Miller selection restoration requests a scroll-to-end on the
+            // background queue; restore the saved horizontal offset afterwards.
+            Dispatcher.UIThread.Post(() => ApplyViewportState(viewport, 2),
+                DispatcherPriority.ContextIdle);
+            return;
+        }
+        // Force layout now and set the offset in the same dispatcher turn so
+        // the list never renders a frame at the top before jumping back.
+        ApplyViewportState(viewport, 2);
     }
 
     private void ApplyViewportState(PaneViewportState state, int retries)
@@ -349,6 +368,7 @@ public partial class PaneView : UserControl
             return;
         if (_pane.ShowMiller)
         {
+            MillerScroller.UpdateLayout();
             var max = Math.Max(0, MillerScroller.Extent.Width - MillerScroller.Viewport.Width);
             var x = Math.Clamp(state.OffsetX, 0, max);
             if (Math.Abs(MillerScroller.Offset.X - x) > 0.5)
@@ -357,6 +377,9 @@ public partial class PaneView : UserControl
         }
 
         var list = GetActiveList();
+        if (list is null)
+            return;
+        list.UpdateLayout();
         var scroll = FindListScrollViewer(list);
         if (scroll is null)
             return;
@@ -365,7 +388,7 @@ public partial class PaneView : UserControl
         if (state.OffsetY > 0.5 && maxY < 0.5 && retries > 0)
         {
             Dispatcher.UIThread.Post(() => ApplyViewportState(state, retries - 1),
-                DispatcherPriority.ContextIdle);
+                DispatcherPriority.Loaded);
             return;
         }
 
@@ -385,6 +408,11 @@ public partial class PaneView : UserControl
         if (list is null)
             return;
 
+        // Selection updates normally scroll the anchor into view. During a
+        // history restore that would jump to the selected row and then snap
+        // back to the saved scroll offset, so suppress it. User input
+        // re-enables auto-scroll on the next interaction.
+        list.AutoScrollToSelectedItem = false;
         var primary = _pane.PrimarySelection;
         _applyingPaneSelection = true;
         try
