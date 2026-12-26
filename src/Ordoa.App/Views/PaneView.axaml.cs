@@ -1731,7 +1731,7 @@ public partial class PaneView : UserControl
                 var stack = new StackPanel
                 {
                     Orientation = Orientation.Vertical,
-                    Spacing = 2,
+                    Spacing = 0,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -1741,6 +1741,7 @@ public partial class PaneView : UserControl
                 {
                     Text = actions[index].Label,
                     FontSize = 10,
+                    Margin = new Thickness(0, -2, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1805,7 +1806,7 @@ public partial class PaneView : UserControl
     }
 
     private static string QuickDeleteLabel(PaneViewModel pane)
-        => pane.IsTrash || !pane.FileSystem.IsLocal ? L10n.T("永久删除") : L10n.T("移到回收站");
+        => pane.IsTrash || !pane.FileSystem.IsLocal ? L10n.T("永久删除") : L10n.T("回收");
 
     private static Func<Task> QuickDeleteAction(PaneViewModel pane)
         => pane.IsArchive
