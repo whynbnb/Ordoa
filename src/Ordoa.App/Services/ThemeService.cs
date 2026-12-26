@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Tmds.DBus.Protocol;
 using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Styling;
@@ -147,6 +148,13 @@ public static class ThemeService
 
     private static ThemeVariant ResolveSystemTheme(Application app)
     {
+        // Avalonia's portal-backed PlatformSettings starts with a Light
+        // default and only receives the real xdg-desktop-portal color-scheme
+        // asynchronously. Query the portal before the first window is shown so
+        // a dark desktop does not flash a light window.
+        if (TryReadPortalTheme() is { } portalVariant)
+            return portalVariant == PlatformThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+
         try
         {
             if (app.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark)
@@ -156,6 +164,79 @@ public static class ThemeService
         catch
         {
             return app.ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        }
+    }
+
+    private static PlatformThemeVariant? TryReadPortalTheme()
+    {
+        if (!OperatingSystem.IsLinux())
+            return null;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+            return ReadPortalThemeAsync().WaitAsync(timeout.Token).GetAwaiter().GetResult();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static async Task<PlatformThemeVariant?> ReadPortalThemeAsync()
+    {
+        var address = DBusAddress.Session;
+        if (string.IsNullOrWhiteSpace(address))
+            return null;
+
+        using var connection = new DBusConnection(address);
+        await connection.ConnectAsync().ConfigureAwait(false);
+        var scheme = await ReadPortalSchemeAsync(connection, "ReadOne").ConfigureAwait(false)
+                     ?? await ReadPortalSchemeAsync(connection, "Read").ConfigureAwait(false);
+        return scheme switch
+        {
+            1 => PlatformThemeVariant.Dark,
+            2 => PlatformThemeVariant.Light,
+            _ => null,
+        };
+    }
+
+    private static async Task<uint?> ReadPortalSchemeAsync(DBusConnection connection, string method)
+    {
+        try
+        {
+            Task<uint> call;
+            using (var writer = connection.GetMessageWriter())
+            {
+                writer.WriteMethodCallHeader(
+                    destination: "org.freedesktop.portal.Desktop",
+                    path: "/org/freedesktop/portal/desktop",
+                    @interface: "org.freedesktop.portal.Settings",
+                    member: method,
+                    signature: "ss",
+                    flags: MessageFlags.None);
+                writer.WriteString("org.freedesktop.appearance");
+                writer.WriteString("color-scheme");
+                call = connection.CallMethodAsync(
+                    writer.CreateMessage(),
+                    static (message, _) =>
+                    {
+                        var variant = message.GetBodyReader().ReadVariantValue();
+                        try
+                        {
+                            return variant.GetUInt32();
+                        }
+                        catch
+                        {
+                            return variant.GetVariantValue().GetUInt32();
+                        }
+                    },
+                    null);
+            }
+            return await call.ConfigureAwait(false);
+        }
+        catch
+        {
+            return null;
         }
     }
 
