@@ -30,6 +30,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         WindowAppearance.Apply(this, guardInitialKeys: false);
+        // Linux CSD windows draw their own rounded outline; the corners need
+        // a transparent surface. Other platforms keep native window framing.
+        if (OperatingSystem.IsLinux())
+            TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         InitializeComponent();
         // Linux and Windows use the transparent icon; macOS keeps the padded
         // white rounded-square artwork for its window and dock icon.

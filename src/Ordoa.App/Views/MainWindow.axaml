@@ -16,7 +16,7 @@
         Icon="/Assets/ordoa.ico"
         Width="1200" Height="760"
         MinWidth="840" MinHeight="540"
-        Background="{DynamicResource WindowBackgroundBrush}"
+        Background="Transparent"
         WindowStartupLocation="CenterScreen">
   <Window.Resources>
     <!-- Keep WindowDecorations=Full so Windows keeps native resize,
@@ -32,13 +32,7 @@
         <xt:WindowDrawnDecorationsTemplate>
           <chrome:WindowDrawnDecorationsContent>
             <chrome:WindowDrawnDecorationsContent.Underlay>
-              <Panel x:Name="PART_UnderlayWrapper">
-                <Border x:Name="PART_WindowBorder"
-                        Background="Transparent"
-                        BorderThickness="{TemplateBinding FrameThickness}"
-                        BorderBrush="{DynamicResource BorderBrush}"
-                        IsHitTestVisible="False" />
-              </Panel>
+              <Panel x:Name="PART_UnderlayWrapper" />
             </chrome:WindowDrawnDecorationsContent.Underlay>
           </chrome:WindowDrawnDecorationsContent>
         </xt:WindowDrawnDecorationsTemplate>
@@ -46,6 +40,26 @@
     </ControlTheme>
   </Window.Resources>
   <Window.Styles>
+    <!-- KDE-style client-side frame: same footprint as the immersive title
+         bar, but with a visible rounded outline instead of a hard cut. -->
+    <Style Selector="Border.windowchrome">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.windowchrome.framed">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+    </Style>
+    <Style Selector="Border.windowchrome.framed.maximized">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.windowchrome.framed.fullscreen">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
     <Style Selector="Border.tab">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="CornerRadius" Value="7" />
@@ -131,6 +145,11 @@
     </Style>
   </Window.Styles>
 
+  <Border x:Name="WindowChrome" Classes="windowchrome"
+          Classes.framed="{Binding ShowLinuxWindowFrame}"
+          Classes.maximized="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Maximized}}"
+          Classes.fullscreen="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.FullScreen}}"
+          Background="{DynamicResource WindowBackgroundBrush}">
   <Grid x:Name="RootGrid" ColumnDefinitions="Auto,0,*">
     <Border x:Name="SidebarBorder" Grid.Column="0" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0"
@@ -480,4 +499,5 @@
       </Border>
     </Grid>
   </Grid>
+  </Border>
 </Window>

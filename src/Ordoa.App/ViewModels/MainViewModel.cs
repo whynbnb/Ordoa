@@ -200,6 +200,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsMacOS => OperatingSystem.IsMacOS();
 
+    /// <summary>Linux CSD windows add a KDE-style rounded outline in immersive mode.</summary>
+    public bool ShowLinuxWindowFrame => OperatingSystem.IsLinux() && IsImmersiveWindow;
+
     /// <summary>
     /// With the immersive title bar macOS already shows the app name and icon
     /// in the menu bar and Dock. Repeating the product lock-up inside the
@@ -2363,6 +2366,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(UseSystemWindowFrame));
         OnPropertyChanged(nameof(IsImmersiveWindow));
+        OnPropertyChanged(nameof(ShowLinuxWindowFrame));
         OnPropertyChanged(nameof(ShowSidebarBranding));
         OnPropertyChanged(nameof(ShowWindowCaptionButtons));
         OnPropertyChanged(nameof(ReserveMacOSTrafficLights));
