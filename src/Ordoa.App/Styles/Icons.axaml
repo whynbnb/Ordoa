@@ -80,8 +80,10 @@
   <StreamGeometry x:Key="IconDrive">M6,2H18A2,2 0 0,1 20,4V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V4A2,2 0 0,1 6,2M6,4V8H18V4H6M6,10V14H18V10H6M6,16V20H18V16H6M8,6H10V8H8V6M8,12H10V14H8V12M8,18H10V20H8V18Z</StreamGeometry>
   <StreamGeometry x:Key="IconHome2">M12,3L2,12H5V20H19V12H22L12,3M12,8.75A2.25,2.25 0 0,1 14.25,11A2.25,2.25 0 0,1 12,13.25A2.25,2.25 0 0,1 9.75,11A2.25,2.25 0 0,1 12,8.75M12,15C13.5,15 16.5,15.75 16.5,17.25V18H7.5V17.25C7.5,15.75 10.5,15 12,15Z</StreamGeometry>
   <StreamGeometry x:Key="IconMinus">M19,13H5V11H19V13Z</StreamGeometry>
-  <StreamGeometry x:Key="IconMinimizeWindow">M0,0H10V1H0Z</StreamGeometry>
-  <StreamGeometry x:Key="IconMaximizeWindow">M4,4H20V20H4V4M6,6V18H18V6H6Z</StreamGeometry>
-  <StreamGeometry x:Key="IconRestoreWindow">M4,8H8V4H20V16H16V20H4V8M6,18H14V10H6V18M10,6V8H16V14H18V6H10Z</StreamGeometry>
+  <!-- Breeze window-control glyphs (36x36 view box). -->
+  <StreamGeometry x:Key="IconMinimizeWindow">M8.707,13.293 L7.293,14.707 L18,25.414 L28.707,14.707 L27.293,13.293 L18,22.586 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconMaximizeWindow">M17.9999,10.586 L7.293,21.293 L8.707,22.707 L18,13.414 L27.293,22.707 L28.707,21.293 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconRestoreWindow">M18,7.586 L7.586,18 L18,28.414 L28.414,18 Z M18,10.414 L25.586,18 L18,25.585 L10.414,18 Z</StreamGeometry>
+  <StreamGeometry x:Key="IconCloseWindow">M10.707,9.293 L18,16.586 L25.293,9.293 L26.707,10.707 L19.414,18 L26.707,25.293 L25.293,26.707 L18,19.414 L10.707,26.707 L9.293,25.293 L16.586,18 L9.293,10.707 Z</StreamGeometry>
   <StreamGeometry x:Key="IconArrowDown">M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z</StreamGeometry>
 </ResourceDictionary>

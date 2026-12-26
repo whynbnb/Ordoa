@@ -38,27 +38,45 @@
         </xt:WindowDrawnDecorationsTemplate>
       </Setter>
     </ControlTheme>
+    <!-- Linux CSD frame mirrors Breeze GTK's decoration CSS: 10px transparent
+         shadow margin, 5px corners and the two-layer Breeze drop shadow. -->
+    <ControlTheme x:Key="LinuxWindowDrawnDecorations"
+                  TargetType="chrome:WindowDrawnDecorations">
+      <Setter Property="DefaultTitleBarHeight" Value="0" />
+      <Setter Property="DefaultFrameThickness" Value="0" />
+      <Setter Property="DefaultShadowThickness" Value="10" />
+      <Setter Property="Template">
+        <xt:WindowDrawnDecorationsTemplate>
+          <chrome:WindowDrawnDecorationsContent>
+            <chrome:WindowDrawnDecorationsContent.Underlay>
+              <Panel x:Name="PART_UnderlayWrapper" />
+            </chrome:WindowDrawnDecorationsContent.Underlay>
+          </chrome:WindowDrawnDecorationsContent>
+        </xt:WindowDrawnDecorationsTemplate>
+      </Setter>
+    </ControlTheme>
   </Window.Resources>
   <Window.Styles>
-    <!-- KDE-style client-side frame: same footprint as the immersive title
-         bar, but with a visible rounded outline instead of a hard cut. -->
+    <!-- KDE Breeze-style client-side decoration frame. -->
     <Style Selector="Border.windowchrome">
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="ClipToBounds" Value="True" />
     </Style>
     <Style Selector="Border.windowchrome.framed">
-      <Setter Property="CornerRadius" Value="8" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+      <Setter Property="Margin" Value="10" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="BoxShadow" Value="0 0 16 0 #80000000, 0 2 8 0 #4D000000" />
     </Style>
     <Style Selector="Border.windowchrome.framed.maximized">
+      <Setter Property="Margin" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="BoxShadow" Value="none" />
     </Style>
     <Style Selector="Border.windowchrome.framed.fullscreen">
+      <Setter Property="Margin" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
-      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="BoxShadow" Value="none" />
     </Style>
     <Style Selector="Border.tab">
       <Setter Property="Background" Value="Transparent" />
@@ -125,7 +143,7 @@
       <Setter Property="Margin" Value="3,0,0,0" />
     </Style>
     <Style Selector="Button.caption">
-      <Setter Property="Width" Value="46" />
+      <Setter Property="Width" Value="42" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Background" Value="Transparent" />
@@ -133,15 +151,37 @@
     </Style>
     <Style Selector="Button.caption /template/ ContentPresenter">
       <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Button.caption:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+      <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#C42B1C" />
+    <Style Selector="Button.caption:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="Button.caption.close:pointerover Path">
-      <Setter Property="Fill" Value="White" />
+    <Style Selector="Ellipse.captionhover">
+      <Setter Property="Fill" Value="Transparent" />
+    </Style>
+    <Style Selector="Path.captionglyph">
+      <Setter Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.caption:pointerover Ellipse.captionhover">
+      <Setter Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.caption:pointerover Path.captionglyph">
+      <Setter Property="Fill" Value="{DynamicResource WindowBackgroundBrush}" />
+    </Style>
+    <Style Selector="Button.caption:pressed Ellipse.captionhover">
+      <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.caption.close:pointerover Ellipse.captionhover">
+      <Setter Property="Fill" Value="#FF98A2" />
+    </Style>
+    <Style Selector="Button.caption.close:pointerover Path.captionglyph">
+      <Setter Property="Fill" Value="#272C31" />
+    </Style>
+    <Style Selector="Button.caption.close:pressed Ellipse.captionhover">
+      <Setter Property="Fill" Value="#E06C7A" />
     </Style>
   </Window.Styles>
 
@@ -288,23 +328,29 @@
           <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Stretch"
                       IsVisible="{Binding ShowWindowCaptionButtons}">
             <Button Classes="caption" Click="OnMinimizeWindowClick" ToolTip.Tip="{loc:Tr 最小化}">
-              <Path Data="{StaticResource IconMinimizeWindow}" Width="10" Height="1" Stretch="Fill"
-                    HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Fill="{DynamicResource TextSecondaryBrush}" />
+              <Panel Width="18" Height="18">
+                <Ellipse Classes="captionhover" Width="18" Height="18" />
+                <Path Classes="captionglyph" Data="{StaticResource IconMinimizeWindow}" Width="18" Height="18"
+                      Stretch="Uniform" />
+              </Panel>
             </Button>
             <Button Classes="caption" Click="OnMaximizeRestoreWindowClick" ToolTip.Tip="{loc:Tr 最大化 / 还原}">
-              <Panel>
-                <Path Data="{StaticResource IconMaximizeWindow}" Width="10" Height="10" Stretch="Uniform"
-                      Fill="{DynamicResource TextSecondaryBrush}"
+              <Panel Width="18" Height="18">
+                <Ellipse Classes="captionhover" Width="18" Height="18" />
+                <Path Classes="captionglyph" Data="{StaticResource IconMaximizeWindow}" Width="18" Height="18"
+                      Stretch="Uniform"
                       IsVisible="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Normal}}" />
-                <Path Data="{StaticResource IconRestoreWindow}" Width="10" Height="10" Stretch="Uniform"
-                      Fill="{DynamicResource TextSecondaryBrush}"
+                <Path Classes="captionglyph" Data="{StaticResource IconRestoreWindow}" Width="18" Height="18"
+                      Stretch="Uniform"
                       IsVisible="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Maximized}}" />
               </Panel>
             </Button>
             <Button Classes="caption close" Click="OnCloseWindowClick" ToolTip.Tip="{loc:Tr 关闭}">
-              <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform"
-                    Fill="{DynamicResource TextSecondaryBrush}" />
+              <Panel Width="18" Height="18">
+                <Ellipse Classes="captionhover" Width="18" Height="18" />
+                <Path Classes="captionglyph" Data="{StaticResource IconCloseWindow}" Width="18" Height="18"
+                      Stretch="Uniform" />
+              </Panel>
             </Button>
           </StackPanel>
         </Grid>
