@@ -1711,25 +1711,53 @@ public partial class PaneView : UserControl
         if (settings.ContextMenuShowProperties)
             actions.Add(("IconSettings", L10n.T("属性"), pane.PropertiesAsync, true));
 
+        var showLabels = settings.ContextMenuShowQuickActionLabels;
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions(
                 string.Join(',', Enumerable.Repeat("*", Math.Max(actions.Count, 1)))),
-            MinWidth = 35 * actions.Count,
+            MinWidth = (showLabels ? 60 : 35) * actions.Count,
         };
 
         for (var index = 0; index < actions.Count; index++)
         {
             var action = actions[index].Action;
             var enabled = actions[index].Enabled;
+            var icon = IconPath(actions[index].Icon, enabled,
+                destructive: actions[index].Icon == "IconDelete");
+            Control? content = icon;
+            if (showLabels)
+            {
+                var stack = new StackPanel
+                {
+                    Orientation = Orientation.Vertical,
+                    Spacing = 2,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                if (icon is not null)
+                    stack.Children.Add(icon);
+                stack.Children.Add(new TextBlock
+                {
+                    Text = actions[index].Label,
+                    FontSize = 10,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    Foreground = ThemeService.Brush("TextSecondaryBrush", "#A0A0A0"),
+                });
+                content = stack;
+            }
+
             var button = new Button
             {
-                Height = 34,
-                Padding = new Thickness(0),
+                Height = showLabels ? 52 : 34,
+                Padding = new Thickness(showLabels ? 2 : 0, 0),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
                 IsEnabled = enabled,
                 Opacity = enabled ? 1 : 0.4,
-                Content = IconPath(actions[index].Icon, enabled,
-                    destructive: actions[index].Icon == "IconDelete"),
+                Content = content,
             };
             button.Classes.Add("quickaction");
             ToolTip.SetTip(button, actions[index].Label);

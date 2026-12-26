@@ -1324,6 +1324,12 @@
                        Text="{loc:Tr 在右键菜单顶部显示剪切、复制、粘贴、重命名、删除和属性图标；这些操作不会在下方重复显示；Windows 默认开启，其他平台默认关闭。}"
                        TextWrapping="Wrap" />
 
+            <CheckBox Content="{loc:Tr 在快捷操作图标下方显示文字标签}"
+                      IsChecked="{Binding ContextMenuShowQuickActionLabels, Mode=TwoWay}" />
+            <TextBlock Classes="fieldhint"
+                       Text="{loc:Tr 为剪切、复制、粘贴、重命名、删除和属性图标显示简短文字；关闭后只保留图标。}"
+                       TextWrapping="Wrap" />
+
             <TextBlock Text="{loc:Tr 弹出高度}" Classes="section" />
             <TextBlock Classes="fieldhint"
                        Text="{loc:Tr 右键菜单最大高度占屏幕高度的比例；内容较少时仍按内容高度显示。}"

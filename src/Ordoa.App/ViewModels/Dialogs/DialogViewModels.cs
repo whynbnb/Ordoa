@@ -835,6 +835,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         _showGitSubmoduleBadges = settings.ShowGitSubmoduleBadges;
         _dimGitIgnored = settings.DimGitIgnored;
         _useWindows11ContextMenu = settings.UseWindows11ContextMenu;
+        _contextMenuShowQuickActionLabels = settings.ContextMenuShowQuickActionLabels;
         _contextMenuHeightPercent = settings.ContextMenuHeightPercent;
         _contextMenuShowOpenWith = settings.ContextMenuShowOpenWith;
         _contextMenuShowQuickPreview = settings.ContextMenuShowQuickPreview;
@@ -1325,6 +1326,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     private bool _useWindows11ContextMenu;
 
     [ObservableProperty]
+    private bool _contextMenuShowQuickActionLabels;
+
+    [ObservableProperty]
     private int _contextMenuHeightPercent;
 
     [ObservableProperty]
@@ -1695,6 +1699,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         settings.ShowGitSubmoduleBadges = ShowGitSubmoduleBadges;
         settings.DimGitIgnored = DimGitIgnored;
         settings.UseWindows11ContextMenu = UseWindows11ContextMenu;
+        settings.ContextMenuShowQuickActionLabels = ContextMenuShowQuickActionLabels;
         settings.ContextMenuHeightPercent = ContextMenuHeightPercent;
         settings.ContextMenuShowOpenWith = ContextMenuShowOpenWith;
         settings.ContextMenuShowQuickPreview = ContextMenuShowQuickPreview;
@@ -1853,6 +1858,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         ShowGitSubmoduleBadges = defaults.ShowGitSubmoduleBadges;
         DimGitIgnored = defaults.DimGitIgnored;
         UseWindows11ContextMenu = defaults.UseWindows11ContextMenu;
+        ContextMenuShowQuickActionLabels = defaults.ContextMenuShowQuickActionLabels;
         ContextMenuHeightPercent = defaults.ContextMenuHeightPercent;
         ContextMenuShowOpenWith = defaults.ContextMenuShowOpenWith;
         ContextMenuShowQuickPreview = defaults.ContextMenuShowQuickPreview;

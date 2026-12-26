@@ -301,6 +301,9 @@ public sealed class AppSettings
     /// <summary>Windows 11 style icon row at the top of the file context menu.</summary>
     public bool UseWindows11ContextMenu { get; set; } = OperatingSystem.IsWindows();
 
+    /// <summary>Show short text labels below the quick action icons.</summary>
+    public bool ContextMenuShowQuickActionLabels { get; set; } = true;
+
     /// <summary>Maximum context menu height as a percentage of the screen height.</summary>
     public int ContextMenuHeightPercent { get; set; } = 60;
 
