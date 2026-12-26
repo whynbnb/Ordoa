@@ -1752,6 +1752,7 @@ public partial class PaneView : UserControl
             var button = new Button
             {
                 Height = showLabels ? 52 : 34,
+                MinWidth = showLabels ? 42 : 35,
                 Padding = new Thickness(showLabels ? 4 : 0, 0),
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 VerticalContentAlignment = VerticalAlignment.Center,
