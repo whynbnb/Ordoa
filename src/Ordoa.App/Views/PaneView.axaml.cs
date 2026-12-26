@@ -50,6 +50,7 @@ public partial class PaneView : UserControl
     private FileListColumn? _reorderColumn;
     private Point _reorderStart;
     private bool _reorderActive;
+    private bool _applyingPaneSelection;
 
     public PaneView()
     {
@@ -239,6 +240,9 @@ public partial class PaneView : UserControl
             _pane.FocusLocationRequested -= OnFocusLocationRequested;
             _pane.SelectAllRequested -= OnSelectAllRequested;
             _pane.PropertyChanged -= OnPanePropertyChanged;
+            _pane.SelectionRestored -= OnPaneSelectionRestored;
+            _pane.CaptureViewport = null;
+            _pane.RestoreViewport = null;
         }
 
         _pane = DataContext as PaneViewModel;
@@ -248,6 +252,9 @@ public partial class PaneView : UserControl
             _pane.FocusLocationRequested += OnFocusLocationRequested;
             _pane.SelectAllRequested += OnSelectAllRequested;
             _pane.PropertyChanged += OnPanePropertyChanged;
+            _pane.SelectionRestored += OnPaneSelectionRestored;
+            _pane.CaptureViewport = CaptureViewportState;
+            _pane.RestoreViewport = RestoreViewportState;
         }
         UpdateNarrowState();
         ApplyColumnDefinitions();
@@ -311,6 +318,101 @@ public partial class PaneView : UserControl
             if (Math.Abs(BreadcrumbScroller.Offset.X - max) > 0.5)
                 BreadcrumbScroller.Offset = new Vector(max, 0);
         }, DispatcherPriority.Background);
+    }
+
+    private PaneViewportState? CaptureViewportState()
+    {
+        if (_pane is null)
+            return null;
+        if (_pane.ShowMiller)
+            return new PaneViewportState(MillerScroller.Offset.X, 0);
+
+        var scroll = FindListScrollViewer(GetActiveList());
+        return scroll is null
+            ? null
+            : new PaneViewportState(scroll.Offset.X, scroll.Offset.Y);
+    }
+
+    private static ScrollViewer? FindListScrollViewer(ListBox? list)
+        => list?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+
+    private void RestoreViewportState(PaneViewportState? state)
+    {
+        if (state is not { } viewport)
+            return;
+        Dispatcher.UIThread.Post(() => ApplyViewportState(viewport, 3), DispatcherPriority.ContextIdle);
+    }
+
+    private void ApplyViewportState(PaneViewportState state, int retries)
+    {
+        if (_pane is null)
+            return;
+        if (_pane.ShowMiller)
+        {
+            var max = Math.Max(0, MillerScroller.Extent.Width - MillerScroller.Viewport.Width);
+            var x = Math.Clamp(state.OffsetX, 0, max);
+            if (Math.Abs(MillerScroller.Offset.X - x) > 0.5)
+                MillerScroller.Offset = new Vector(x, 0);
+            return;
+        }
+
+        var list = GetActiveList();
+        var scroll = FindListScrollViewer(list);
+        if (scroll is null)
+            return;
+
+        var maxY = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+        if (state.OffsetY > 0.5 && maxY < 0.5 && retries > 0)
+        {
+            Dispatcher.UIThread.Post(() => ApplyViewportState(state, retries - 1),
+                DispatcherPriority.ContextIdle);
+            return;
+        }
+
+        var maxX = Math.Max(0, scroll.Extent.Width - scroll.Viewport.Width);
+        var targetX = Math.Clamp(state.OffsetX, 0, maxX);
+        var targetY = Math.Clamp(state.OffsetY, 0, maxY);
+        if (Math.Abs(scroll.Offset.X - targetX) > 0.5 || Math.Abs(scroll.Offset.Y - targetY) > 0.5)
+            scroll.Offset = new Vector(targetX, targetY);
+    }
+
+    private void OnPaneSelectionRestored(PaneViewModel pane)
+    {
+        if (!ReferenceEquals(pane, _pane) || _pane.IsMiller)
+            return;
+
+        var list = GetActiveList();
+        if (list is null)
+            return;
+
+        var primary = _pane.PrimarySelection;
+        _applyingPaneSelection = true;
+        try
+        {
+            using (list.Selection.BatchUpdate())
+            {
+                list.Selection.Clear();
+                var anchor = -1;
+                foreach (var item in _pane.SelectedItems)
+                {
+                    var index = list.Items.IndexOf(item);
+                    if (index < 0)
+                        continue;
+                    list.Selection.Select(index);
+                    anchor = index;
+                }
+
+                var primaryIndex = primary is null ? -1 : list.Items.IndexOf(primary);
+                if (primaryIndex >= 0)
+                    anchor = primaryIndex;
+                if (anchor >= 0)
+                    list.Selection.AnchorIndex = anchor;
+            }
+        }
+        finally
+        {
+            _applyingPaneSelection = false;
+        }
     }
 
     private void OnFocusSearchRequested(PaneViewModel pane)
@@ -912,13 +1014,13 @@ public partial class PaneView : UserControl
 
     private void OnListSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_pane is not null && sender is ListBox list)
+        if (!_applyingPaneSelection && _pane is not null && sender is ListBox list)
             _pane.UpdateSelection(list.SelectedItems?.OfType<FileItemViewModel>() ?? []);
     }
 
     private void OnGridSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_pane is not null && sender is ListBox list)
+        if (!_applyingPaneSelection && _pane is not null && sender is ListBox list)
             _pane.UpdateSelection(list.SelectedItems?.OfType<FileItemViewModel>() ?? []);
     }
 

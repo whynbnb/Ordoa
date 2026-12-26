@@ -19,6 +19,8 @@ namespace Ordoa.App.ViewModels;
 
 public sealed record BreadcrumbItem(string Label, string Path, bool IsLast);
 
+internal readonly record struct PaneViewportState(double OffsetX, double OffsetY);
+
 public sealed partial class PaneViewModel : ObservableObject, IDisposable
 {
     private readonly AppServices _services;
@@ -662,8 +664,13 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     public event Action<PaneViewModel>? SelectAllRequested;
     public event Action<PaneViewModel>? OperationStarted;
     public event Action<PaneViewModel>? SelectionChanged;
+    public event Action<PaneViewModel>? SelectionRestored;
     public event Action<PaneViewModel>? PreviewRequested;
     public event Action<string, string, bool>? NotificationRequested;
+
+    /// <summary>Provided by the active PaneView so history can restore scroll offsets.</summary>
+    internal Func<PaneViewportState?>? CaptureViewport { get; set; }
+    internal Action<PaneViewportState?>? RestoreViewport { get; set; }
 
     public async Task InitializeAsync()
     {
@@ -1097,9 +1104,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         try
         {
             resolved = await ResolveHistoryFileSystemAsync(target).ConfigureAwait(true);
+            var current = CaptureHistoryEntry();
             _back.RemoveAt(_back.Count - 1);
-            _forward.Add(new HistoryEntry(FileSystem, CurrentPath));
-            await NavigateCoreAsync(resolved, target.Path).ConfigureAwait(true);
+            _forward.Add(current);
+            await NavigateCoreAsync(resolved, target.Path, target).ConfigureAwait(true);
             resolved = null;
         }
         catch (Exception ex)
@@ -1120,9 +1128,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         try
         {
             resolved = await ResolveHistoryFileSystemAsync(target).ConfigureAwait(true);
+            var current = CaptureHistoryEntry();
             _forward.RemoveAt(_forward.Count - 1);
-            _back.Add(new HistoryEntry(FileSystem, CurrentPath));
-            await NavigateCoreAsync(resolved, target.Path).ConfigureAwait(true);
+            _back.Add(current);
+            await NavigateCoreAsync(resolved, target.Path, target).ConfigureAwait(true);
             resolved = null;
         }
         catch (Exception ex)
@@ -1245,7 +1254,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
         if (addHistory)
         {
-            _back.Add(new HistoryEntry(FileSystem, CurrentPath));
+            _back.Add(CaptureHistoryEntry());
             _forward.Clear();
             OnPropertyChanged(nameof(CanGoBack));
             OnPropertyChanged(nameof(CanGoForward));
@@ -1254,7 +1263,59 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         await NavigateCoreAsync(fileSystem, path).ConfigureAwait(true);
     }
 
-    private async Task NavigateCoreAsync(IFileSystem fileSystem, string path)
+    private HistoryEntry CaptureHistoryEntry()
+    {
+        var viewport = IsSearchActive ? null : CaptureViewport?.Invoke();
+        return new HistoryEntry(
+            FileSystem,
+            CurrentPath,
+            _selected
+                .Where(item => !item.IsGroupHeader)
+                .Select(item => item.Path)
+                .Distinct(StringComparer.Ordinal)
+                .ToList(),
+            PrimarySelection?.Path,
+            IsMiller ? [.. _millerSelectionChain] : [],
+            viewport);
+    }
+
+    private async Task RestoreHistoryEntryAsync(HistoryEntry entry)
+    {
+        if (IsMiller && entry.MillerSelectionChain.Count > 0)
+        {
+            await RestoreMillerSelectionAsync(entry.MillerSelectionChain, CancellationToken.None)
+                .ConfigureAwait(true);
+        }
+        else if (entry.SelectedPaths.Count > 0)
+        {
+            var comparer = FileSystem.IsCaseSensitive
+                ? StringComparer.Ordinal
+                : StringComparer.OrdinalIgnoreCase;
+            var wanted = entry.SelectedPaths.ToHashSet(comparer);
+            var items = VisibleItems
+                .Where(item => !item.IsGroupHeader && wanted.Contains(item.Path))
+                .ToList();
+            if (items.Count > 0)
+            {
+                if (entry.PrimaryPath is { } primaryPath)
+                {
+                    var primaryIndex = items.FindIndex(item => comparer.Equals(item.Path, primaryPath));
+                    if (primaryIndex > 0)
+                    {
+                        var primary = items[primaryIndex];
+                        items.RemoveAt(primaryIndex);
+                        items.Insert(0, primary);
+                    }
+                }
+                UpdateSelection(items);
+            }
+        }
+
+        SelectionRestored?.Invoke(this);
+        RestoreViewport?.Invoke(entry.Viewport);
+    }
+
+    private async Task NavigateCoreAsync(IFileSystem fileSystem, string path, HistoryEntry? restore = null)
     {
         var previousFileSystem = FileSystem;
         CancelSearch();
@@ -1305,6 +1366,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         UpdateBreadcrumbs();
         UpdateLocationText();
         await LoadAsync(true).ConfigureAwait(true);
+        if (!HasError && restore is not null)
+            await RestoreHistoryEntryAsync(restore).ConfigureAwait(true);
         NotifyNavigationState();
     }
 
@@ -4157,5 +4220,11 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         }
     }
 
-    private sealed record HistoryEntry(IFileSystem FileSystem, string Path);
+    private sealed record HistoryEntry(
+        IFileSystem FileSystem,
+        string Path,
+        IReadOnlyList<string> SelectedPaths,
+        string? PrimaryPath,
+        IReadOnlyList<string> MillerSelectionChain,
+        PaneViewportState? Viewport);
 }
