@@ -234,6 +234,14 @@
   <!-- Keep the popup border off the surface edge: at fractional scaling the
        X11 popup can be a pixel or two narrower than the menu's desired size,
        which clips the right border. -->
+  <Style Selector="ContextMenu">
+    <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+  </Style>
   <Style Selector="ContextMenu /template/ Border">
     <Setter Property="Margin" Value="0,0,2,0"/>
     <Setter Property="VerticalAlignment" Value="Stretch"/>
@@ -248,10 +256,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="10"/>
-    <Setter Property="Padding" Value="4"/>
+    <Setter Property="Padding" Value="0"/>
     <Setter Property="MinWidth" Value="200"/>
   </Style>
   <Style Selector="MenuItem">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
     <Setter Property="Padding" Value="10,6"/>
     <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="FontSize" Value="12.5"/>
@@ -301,8 +310,38 @@
   <Style Selector="MenuItem:selected /template/ ContentPresenter#PART_HeaderPresenter">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
   </Style>
+  <Style Selector="MenuItem:pressed /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource PressedBrush}"/>
+  </Style>
   <Style Selector="MenuItem:disabled /template/ Border#PART_LayoutRoot">
     <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="MenuItem:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:disabled /template/ TextBlock#PART_Header">
+    <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem /template/ Path#PART_ChevronPath">
+    <Setter Property="Fill" Value="{DynamicResource TextTertiaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:pointerover /template/ Path#PART_ChevronPath">
+    <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:selected /template/ Path#PART_ChevronPath">
+    <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:open /template/ Path#PART_ChevronPath">
+    <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style Selector="MenuItem:disabled /template/ Path#PART_ChevronPath">
+    <Setter Property="Fill" Value="{DynamicResource TextTertiaryBrush}"/>
+  </Style>
+  <Style Selector="MenuItem /template/ TextBlock#PART_InputGestureText">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
   </Style>
   <!-- The quick action row must not highlight as a whole; only the hovered
        icon button should get a background. -->

@@ -21,6 +21,13 @@
         <ResourceInclude Source="avares://Ordoa/Styles/Colors.axaml" />
         <ResourceInclude Source="avares://Ordoa/Styles/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
+      <!-- Match the Fluent menu resources to the app's rounded menu surface;
+           submenu popups use these keys directly from the MenuItem template. -->
+      <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+      <Thickness x:Key="MenuFlyoutPresenterBorderThemeThickness">1</Thickness>
+      <Thickness x:Key="MenuFlyoutPresenterThemePadding">0</Thickness>
+      <Thickness x:Key="MenuFlyoutScrollerMargin">4</Thickness>
+      <x:Double x:Key="MenuFlyoutThemeMinHeight">0</x:Double>
       <conv:EqualsConverter x:Key="EqualsConverter" />
       <conv:InverseBoolConverter x:Key="InverseBoolConverter" />
       <conv:NotNullConverter x:Key="NotNullConverter" />

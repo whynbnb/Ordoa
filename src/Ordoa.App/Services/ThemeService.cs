@@ -292,6 +292,8 @@ public static class ThemeService
         resources["SuccessBrush"] = Brush("#6BFF9C");
         resources["OverlayBrush"] = Brush("#CC000000");
         resources["SelectionBrush"] = Brush("#554400");
+        resources["MenuFlyoutPresenterBackground"] = resources["MenuBackgroundBrush"];
+        resources["MenuFlyoutPresenterBorderBrush"] = resources["BorderBrush"];
         resources["AccentBrush"] = Brush("#FFD400");
         resources["AccentHoverBrush"] = Brush("#FFE45C");
         resources["AccentPressedBrush"] = Brush("#CCAA00");
@@ -339,6 +341,8 @@ public static class ThemeService
         resources["ToolbarBrush"] = Brush(palette.Toolbar);
         resources["StatusBrush"] = Brush(palette.Status);
         resources["MenuBackgroundBrush"] = Brush(palette.Menu);
+        resources["MenuFlyoutPresenterBackground"] = resources["MenuBackgroundBrush"];
+        resources["MenuFlyoutPresenterBorderBrush"] = resources["BorderBrush"];
         resources["InputBackgroundBrush"] = Brush(palette.Input);
         resources["ScrollThumbBrush"] = Brush(palette.Scroll);
         resources["ScrollThumbHoverBrush"] = Brush(palette.ScrollHover);
