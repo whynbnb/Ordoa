@@ -10,7 +10,7 @@ namespace Ordoa.Core.Services;
 /// <summary>Caches remote sessions and coordinates connection profiles with credentials.</summary>
 public sealed class FileSystemManager : IAsyncDisposable
 {
-    private readonly ConcurrentDictionary<string, Lazy<Task<IFileSystem>>> _sessions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ConnectionSession> _sessions = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _manageGate = new(1, 1);
     private readonly SemaphoreSlim _reconnectGate = new(1, 1);
 
@@ -36,31 +36,65 @@ public sealed class FileSystemManager : IAsyncDisposable
         {
             while (true)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (_sessions.TryGetValue(profile.Id, out var existing))
                 {
+                    if (!existing.TryAcquire())
+                    {
+                        RemoveSession(profile.Id, existing);
+                        continue;
+                    }
                     try
                     {
-                        return await existing.Value.ConfigureAwait(false);
+                        var result = await existing.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                        existing.MarkClaimed();
+                        return result;
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        AbandonSession(profile.Id, existing);
+                        throw;
                     }
                     catch
                     {
                         RemoveSession(profile.Id, existing);
                     }
+                    finally
+                    {
+                        existing.Release();
+                    }
+                    continue;
                 }
 
-                var lazy = new Lazy<Task<IFileSystem>>(() => ConnectCoreAsync(profile, passwordOverride,
+                var session = new ConnectionSession(() => ConnectCoreAsync(profile, passwordOverride,
                     savePassword, cancellationToken, jumpPasswords));
-                if (!_sessions.TryAdd(profile.Id, lazy))
+                if (!_sessions.TryAdd(profile.Id, session))
                     continue;
+                if (!session.TryAcquire())
+                {
+                    RemoveSession(profile.Id, session);
+                    continue;
+                }
 
                 try
                 {
-                    return await lazy.Value.ConfigureAwait(false);
+                    var result = await session.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    session.MarkClaimed();
+                    return result;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    AbandonSession(profile.Id, session);
+                    throw;
                 }
                 catch
                 {
-                    RemoveSession(profile.Id, lazy);
+                    RemoveSession(profile.Id, session);
                     throw;
+                }
+                finally
+                {
+                    session.Release();
                 }
             }
         }
@@ -76,14 +110,10 @@ public sealed class FileSystemManager : IAsyncDisposable
     }
 
     public IFileSystem? GetCached(string connectionId)
-    {
-        if (_sessions.TryGetValue(connectionId, out var lazy) && lazy.IsValueCreated && lazy.Value.IsCompletedSuccessfully)
-            return lazy.Value.Result;
-        return null;
-    }
+        => _sessions.TryGetValue(connectionId, out var session) ? session.CompletedResult : null;
 
     public bool IsConnected(string connectionId)
-        => _sessions.TryGetValue(connectionId, out var lazy) && lazy.IsValueCreated && lazy.Value.IsCompletedSuccessfully;
+        => _sessions.TryGetValue(connectionId, out var session) && session.IsCompletedSuccessfully;
 
     /// <summary>Replace a broken remote session, reusing a newer one if another pane already reconnected.</summary>
     public async Task<IFileSystem> ReconnectAsync(string connectionId, IFileSystem current,
@@ -99,15 +129,25 @@ public sealed class FileSystemManager : IAsyncDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 if (_sessions.TryGetValue(connectionId, out var existing))
                 {
+                    if (!existing.TryAcquire())
+                    {
+                        RemoveSession(connectionId, existing);
+                        continue;
+                    }
                     IFileSystem? existingFileSystem;
                     try
                     {
-                        existingFileSystem = await existing.Value.ConfigureAwait(false);
+                        existingFileSystem = await existing.Task.ConfigureAwait(false);
+                        existing.MarkClaimed();
                     }
                     catch
                     {
                         RemoveSession(connectionId, existing);
                         continue;
+                    }
+                    finally
+                    {
+                        existing.Release();
                     }
 
                     if (!ReferenceEquals(existingFileSystem, current))
@@ -146,15 +186,8 @@ public sealed class FileSystemManager : IAsyncDisposable
 
     public async Task DisconnectAsync(string connectionId)
     {
-        if (_sessions.TryRemove(connectionId, out var lazy) && lazy.IsValueCreated)
-        {
-            try
-            {
-                var fs = await lazy.Value.ConfigureAwait(false);
-                await fs.DisposeAsync().ConfigureAwait(false);
-            }
-            catch { /* ignore */ }
-        }
+        if (_sessions.TryRemove(connectionId, out var session))
+            await session.DisposeAsync().ConfigureAwait(false);
     }
 
     public async Task TestAsync(ConnectionProfile profile, string password,
@@ -283,23 +316,131 @@ public sealed class FileSystemManager : IAsyncDisposable
     {
         foreach (var key in _sessions.Keys.ToList())
         {
-            if (_sessions.TryRemove(key, out var lazy) && lazy.IsValueCreated)
-            {
-                try
-                {
-                    var fs = await lazy.Value.ConfigureAwait(false);
-                    await fs.DisposeAsync().ConfigureAwait(false);
-                }
-                catch { /* ignore */ }
-            }
+            if (_sessions.TryRemove(key, out var session))
+                await session.DisposeAsync().ConfigureAwait(false);
         }
         _manageGate.Dispose();
         _reconnectGate.Dispose();
     }
 
-    private bool RemoveSession(string connectionId, Lazy<Task<IFileSystem>> lazy)
-        => ((ICollection<KeyValuePair<string, Lazy<Task<IFileSystem>>>>)_sessions)
-            .Remove(new KeyValuePair<string, Lazy<Task<IFileSystem>>>(connectionId, lazy));
+    private bool RemoveSession(string connectionId, ConnectionSession session)
+        => ((ICollection<KeyValuePair<string, ConnectionSession>>)_sessions)
+            .Remove(new KeyValuePair<string, ConnectionSession>(connectionId, session));
+
+    private void AbandonSession(string connectionId, ConnectionSession session)
+    {
+        RemoveSession(connectionId, session);
+        session.Abandon();
+    }
+
+    /// <summary>
+    /// One in-flight or established connection. Multiple callers share the
+    /// connection attempt, while cancelling a caller can abandon it without
+    /// disposing a session another caller has already claimed.
+    /// </summary>
+    private sealed class ConnectionSession
+    {
+        private readonly object _gate = new();
+        private readonly Lazy<Task<IFileSystem>> _lazy;
+        private int _waiters;
+        private bool _claimed;
+        private bool _abandoned;
+        private Task? _cleanup;
+
+        public ConnectionSession(Func<Task<IFileSystem>> factory)
+            => _lazy = new Lazy<Task<IFileSystem>>(factory);
+
+        public Task<IFileSystem> Task => _lazy.Value;
+        public bool IsValueCreated => _lazy.IsValueCreated;
+        public bool IsCompletedSuccessfully =>
+            _lazy.IsValueCreated && _lazy.Value.IsCompletedSuccessfully;
+        public IFileSystem? CompletedResult =>
+            _lazy.IsValueCreated && _lazy.Value.IsCompletedSuccessfully ? _lazy.Value.Result : null;
+
+        public bool TryAcquire()
+        {
+            lock (_gate)
+            {
+                if (_abandoned)
+                    return false;
+                _waiters++;
+                return true;
+            }
+        }
+
+        public void MarkClaimed()
+        {
+            lock (_gate)
+                _claimed = true;
+        }
+
+        public void Release()
+        {
+            bool cleanup;
+            lock (_gate)
+            {
+                if (_waiters > 0)
+                    _waiters--;
+                cleanup = _abandoned && !_claimed && _waiters == 0;
+            }
+            if (cleanup)
+                StartCleanup();
+        }
+
+        public void Abandon()
+        {
+            bool cleanup;
+            lock (_gate)
+            {
+                _abandoned = true;
+                cleanup = !_claimed && _waiters == 0;
+            }
+            if (cleanup)
+                StartCleanup();
+        }
+
+        public async Task DisposeAsync()
+        {
+            if (!_lazy.IsValueCreated)
+                return;
+            try
+            {
+                var fs = await _lazy.Value.ConfigureAwait(false);
+                await fs.DisposeAsync().ConfigureAwait(false);
+            }
+            catch { /* ignore */ }
+        }
+
+        private void StartCleanup()
+        {
+            lock (_gate)
+            {
+                if (_cleanup is not null)
+                    return;
+                _cleanup = CleanupAsync();
+            }
+        }
+
+        private async Task CleanupAsync()
+        {
+            try
+            {
+                if (!_lazy.IsValueCreated)
+                    return;
+                var fs = await _lazy.Value.ConfigureAwait(false);
+                bool dispose;
+                lock (_gate)
+                    dispose = _abandoned && !_claimed;
+                if (dispose)
+                    await fs.DisposeAsync().ConfigureAwait(false);
+            }
+            catch
+            {
+                // Abandoned connections are detached from the UI; observe
+                // failures here so they do not surface as unobserved tasks.
+            }
+        }
+    }
 
     private async Task<IFileSystem> ConnectCoreAsync(ConnectionProfile profile, string? passwordOverride,
         bool savePassword, CancellationToken cancellationToken,

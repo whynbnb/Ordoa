@@ -31,6 +31,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _settingsDialogOpen;
     private Avalonia.Controls.Window? _window;
     private bool _lastSystemWindowFrame;
+    private readonly Dictionary<string, ConnectionAttempt> _connectionAttempts = new(StringComparer.Ordinal);
+
+    private sealed class ConnectionAttempt(string connectionId)
+    {
+        public string ConnectionId { get; } = connectionId;
+        public CancellationTokenSource Cancellation { get; } = new();
+    }
 
     public MainViewModel(AppServices services, bool restoreSession = true,
         string? startupLocation = null, IReadOnlyList<string>? startupSelection = null)
@@ -993,6 +1000,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public async Task ActivateSidebarEntryAsync(SidebarEntryViewModel entry)
     {
+        if (entry.IsConnecting)
+            return;
         if (entry.Kind == SidebarEntryKind.Volume && !entry.VolumeMounted)
         {
             await MountVolumeAsync(entry).ConfigureAwait(true);
@@ -1043,6 +1052,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public async Task OpenSidebarEntryInNewTabAsync(SidebarEntryViewModel entry)
     {
+        if (entry.IsConnecting)
+            return;
         if (entry.Kind == SidebarEntryKind.AddConnection)
         {
             await ShowConnectionDialogAsync(null).ConfigureAwait(true);
@@ -1069,6 +1080,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public async Task OpenSidebarEntryInSplitAsync(SidebarEntryViewModel entry)
     {
+        if (entry.IsConnecting)
+            return;
         if (ActiveTab is null)
         {
             await OpenSidebarEntryInNewTabAsync(entry).ConfigureAwait(true);
@@ -1249,6 +1262,55 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             : _services.Dialogs.ShowDuplicateFinderAsync(path);
     }
 
+    public void CancelConnection(SidebarEntryViewModel entry)
+    {
+        var connectionId = ConnectionIdFor(entry);
+        if (connectionId is null ||
+            !_connectionAttempts.TryGetValue(connectionId, out var attempt) ||
+            attempt.Cancellation.IsCancellationRequested)
+            return;
+        attempt.Cancellation.Cancel();
+    }
+
+    private static string? ConnectionIdFor(SidebarEntryViewModel entry)
+    {
+        if (!string.IsNullOrEmpty(entry.ConnectionId))
+            return entry.ConnectionId;
+        if (entry.FileSystemId is { Length: > 0 } id && id is not ("local" or "trash"))
+            return id;
+        return null;
+    }
+
+    private bool IsConnectionConnecting(string? connectionId)
+        => !string.IsNullOrEmpty(connectionId) && _connectionAttempts.ContainsKey(connectionId);
+
+    private void SetConnectingState(string connectionId, bool connecting)
+    {
+        foreach (var item in AllSidebarSections.SelectMany(section => section.Items))
+        {
+            if (string.Equals(ConnectionIdFor(item), connectionId, StringComparison.Ordinal))
+                item.IsConnecting = connecting;
+        }
+    }
+
+    private ConnectionAttempt? BeginConnection(string connectionId)
+    {
+        if (_connectionAttempts.ContainsKey(connectionId))
+            return null;
+        var attempt = new ConnectionAttempt(connectionId);
+        _connectionAttempts[connectionId] = attempt;
+        SetConnectingState(connectionId, true);
+        return attempt;
+    }
+
+    private void EndConnection(string connectionId, ConnectionAttempt attempt)
+    {
+        if (_connectionAttempts.TryGetValue(connectionId, out var current) &&
+            ReferenceEquals(current, attempt))
+            _connectionAttempts.Remove(connectionId);
+        SetConnectingState(connectionId, _connectionAttempts.ContainsKey(connectionId));
+    }
+
     private async Task<IFileSystem?> ResolveSidebarFileSystemAsync(SidebarEntryViewModel entry)
     {
         if (entry.FileSystemId is null or "local")
@@ -1256,16 +1318,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (entry.FileSystemId == "trash")
             return _services.TrashFs;
 
-        var profile = _services.FileSystems.Connections.Get(entry.FileSystemId);
+        var connectionId = entry.FileSystemId;
+        var profile = _services.FileSystems.Connections.Get(connectionId);
+        var attempt = BeginConnection(connectionId);
+        if (attempt is null)
+            return null;
+
         try
         {
-            var fs = await _services.FileSystems.ConnectByIdAsync(entry.FileSystemId).ConfigureAwait(true);
+            var fs = await _services.FileSystems
+                .ConnectByIdAsync(connectionId, attempt.Cancellation.Token)
+                .ConfigureAwait(true);
             if (profile is { LastError: not null })
             {
                 profile.LastError = null;
                 _services.FileSystems.Connections.Save(profile);
             }
             return fs;
+        }
+        catch (OperationCanceledException) when (attempt.Cancellation.IsCancellationRequested)
+        {
+            AddToast(L10n.T("已取消连接"), profile?.Name ?? entry.Label, ToastKind.Info);
+            return null;
         }
         catch (Exception ex)
         {
@@ -1275,6 +1349,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _services.FileSystems.Connections.Save(profile);
             }
             throw;
+        }
+        finally
+        {
+            EndConnection(connectionId, attempt);
         }
     }
 
@@ -1937,6 +2015,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 FileSystemId = bookmark.FileSystemId,
                 Path = bookmark.Path,
                 BookmarkId = bookmark.Id,
+                IsConnecting = IsConnectionConnecting(bookmark.FileSystemId),
                 ActivateAsync = ActivateSidebarEntryAsync,
             });
         }
@@ -2009,6 +2088,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 FailureMessage = connection.LastError,
                 FileSystemId = connection.Id,
                 Path = connection.NormalizeInitialPath(connection.InitialPath),
+                IsConnecting = IsConnectionConnecting(connection.Id),
                 ActivateAsync = ActivateSidebarEntryAsync,
             });
         }
@@ -2033,6 +2113,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     IconBrush = SidebarEntryViewModel.Brush("#7D8794"),
                     FileSystemId = item.FileSystemId,
                     Path = item.Path,
+                    IsConnecting = IsConnectionConnecting(item.FileSystemId),
                     ActivateAsync = ActivateSidebarEntryAsync,
                 });
             }

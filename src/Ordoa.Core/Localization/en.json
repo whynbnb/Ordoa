@@ -173,6 +173,8 @@
  "WebDAV · 基于 HTTP 的文件访问": "WebDAV · HTTP-based file access",
  "请检查填写内容": "Please check the form",
  "正在连接…": "Connecting…",
+ "取消连接": "Cancel connection",
+ "已取消连接": "Connection cancelled",
  "连接成功": "Connected successfully",
  "服务器地址不能为空": "Server address cannot be empty",
  "端口必须是 1-65535 之间的数字": "Port must be between 1 and 65535",

@@ -149,8 +149,16 @@ public partial class SidebarView : UserControl
 
     private async Task OnEntryClickAsync(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: SidebarEntryViewModel entry } && ViewModel is { } vm)
+        if (sender is Button { DataContext: SidebarEntryViewModel entry } && ViewModel is { } vm &&
+            !entry.IsConnecting)
             await vm.ActivateSidebarEntryAsync(entry);
+    }
+
+    private void OnCancelConnectClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Button { DataContext: SidebarEntryViewModel entry } && ViewModel is { } vm)
+            vm.CancelConnection(entry);
     }
 
     private void OnEntryContextRequested(object? sender, ContextRequestedEventArgs e)

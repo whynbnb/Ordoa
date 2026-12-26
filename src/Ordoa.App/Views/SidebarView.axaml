@@ -9,6 +9,7 @@
     <DataTemplate x:Key="SidebarEntryTemplate" DataType="{x:Type vm:SidebarEntryViewModel}" x:DataType="vm:SidebarEntryViewModel">
     <Button Classes="sidebaritem"
             Classes.active="{Binding IsActive}"
+            Classes.connecting="{Binding IsConnecting}"
             Classes.drop="{Binding IsDropTarget}"
             Classes.failed="{Binding IsFailed}"
             Classes.bookmark="{Binding IsBookmark}"
@@ -31,16 +32,24 @@
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{Binding Label}" Classes="sidebarlabel" />
             <TextBlock Text="{Binding Detail}" Classes="sidebardetail"
-                       IsVisible="{Binding Detail, Converter={StaticResource NotNullConverter}}" />
+                       IsVisible="{Binding IsNotConnecting}" />
+            <TextBlock Text="{loc:Tr 正在连接…}" Classes="sidebardetail connectingstatus"
+                       IsVisible="{Binding IsConnecting}" />
           </StackPanel>
           <Path Grid.Column="2" Data="{StaticResource IconWarning}" Width="13" Height="13"
                 Stretch="Uniform" VerticalAlignment="Center" Margin="6,0,0,0"
-                Fill="{DynamicResource ErrorBrush}" IsVisible="{Binding IsFailed}" />
+                Fill="{DynamicResource ErrorBrush}" IsVisible="{Binding ShowFailureIcon}" />
+          <Button Grid.Column="2" Classes="sidebarcancel"
+                  Content="{loc:Tr 取消}" IsVisible="{Binding IsConnecting}"
+                  Click="OnCancelConnectClick" ToolTip.Tip="{loc:Tr 取消连接}" />
         </Grid>
         <ProgressBar Height="2" MinHeight="2"
                      VerticalAlignment="Bottom" Margin="24,0,4,0"
                      Value="{Binding UsageFraction}" Maximum="1"
                      IsVisible="{Binding ShowUsage}" />
+        <ProgressBar Classes="sidebarconnecting" Height="2" MinHeight="2"
+                     VerticalAlignment="Bottom" Margin="24,0,4,0"
+                     IsIndeterminate="True" IsVisible="{Binding IsConnecting}" />
         <Border Classes="sidebar-drop" Classes.destructive="{Binding DropIsDestructive}"
                 IsVisible="{Binding IsDropTarget}" IsHitTestVisible="False"
                 Margin="-9,-6" Padding="8,5">
@@ -130,8 +139,39 @@
       <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="Button.sidebaritem.connecting /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+    </Style>
+    <Style Selector="Button.sidebaritem.connecting TextBlock.sidebarlabel">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
     <Style Selector="Button.sidebaritem.failed TextBlock.sidebarlabel">
       <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+    </Style>
+    <Style Selector="Button.sidebaritem.connecting.failed TextBlock.sidebarlabel">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.connectingstatus">
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.sidebarcancel">
+      <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="Padding" Value="6,2" />
+      <Setter Property="MinHeight" Value="20" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="6,0,0,0" />
+    </Style>
+    <Style Selector="Button.sidebarcancel:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ErrorSoftBrush}" />
+    </Style>
+    <Style Selector="Button.sidebarcancel:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
     </Style>
     <Style Selector="Border.sidebar-drop">
       <Setter Property="Background" Value="{DynamicResource DropOverlayBrush}" />

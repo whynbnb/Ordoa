@@ -33,9 +33,13 @@ public sealed partial class SidebarEntryViewModel : ObservableObject
     public string? FailureMessage { get; init; }
     public bool IsFailed => !string.IsNullOrEmpty(FailureMessage);
     public bool IsBookmark => Kind == SidebarEntryKind.Bookmark;
-    public string TooltipText => IsFailed
-        ? $"{Label}\n{Detail}\n{FailureMessage}"
-        : Detail ?? Label;
+    public bool IsNotConnecting => !IsConnecting;
+    public bool ShowFailureIcon => IsFailed && !IsConnecting;
+    public string TooltipText => IsConnecting
+        ? $"{Label}\n{Detail}\n{L10n.T("正在连接…")}"
+        : IsFailed
+            ? $"{Label}\n{Detail}\n{FailureMessage}"
+            : Detail ?? Label;
     public string? BookmarkId { get; init; }
     public string? VolumeMountPoint { get; init; }
     public string? VolumeDevice { get; init; }
@@ -49,6 +53,16 @@ public sealed partial class SidebarEntryViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isActive;
+
+    [ObservableProperty]
+    private bool _isConnecting;
+
+    partial void OnIsConnectingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsNotConnecting));
+        OnPropertyChanged(nameof(ShowFailureIcon));
+        OnPropertyChanged(nameof(TooltipText));
+    }
 
     [ObservableProperty]
     private bool _isHovered;
