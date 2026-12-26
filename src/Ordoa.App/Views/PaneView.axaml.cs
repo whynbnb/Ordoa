@@ -1715,8 +1715,8 @@ public partial class PaneView : UserControl
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions(
-                string.Join(',', Enumerable.Repeat("*", Math.Max(actions.Count, 1)))),
-            MinWidth = (showLabels ? 60 : 35) * actions.Count,
+                string.Join(',', Enumerable.Repeat("Auto", Math.Max(actions.Count, 1)))),
+            HorizontalAlignment = HorizontalAlignment.Center,
         };
 
         for (var index = 0; index < actions.Count; index++)
@@ -1731,7 +1731,7 @@ public partial class PaneView : UserControl
                 var stack = new StackPanel
                 {
                     Orientation = Orientation.Vertical,
-                    Spacing = 0,
+                    Spacing = 1,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -1741,7 +1741,6 @@ public partial class PaneView : UserControl
                 {
                     Text = actions[index].Label,
                     FontSize = 10,
-                    Margin = new Thickness(0, -2, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1753,7 +1752,7 @@ public partial class PaneView : UserControl
             var button = new Button
             {
                 Height = showLabels ? 52 : 34,
-                Padding = new Thickness(showLabels ? 2 : 0, 0),
+                Padding = new Thickness(showLabels ? 4 : 0, 0),
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 VerticalContentAlignment = VerticalAlignment.Center,
                 IsEnabled = enabled,
