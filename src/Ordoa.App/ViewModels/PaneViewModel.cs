@@ -41,6 +41,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private readonly object _watchSync = new();
     private string? _watcherPath;
     private bool _watchRefreshPending;
+    private string? _entriesLocationKey;
     private int _loadVersion;
     private GitRepositoryStatus? _gitStatus;
     private string _lastTitle = string.Empty;
@@ -261,18 +262,116 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _showHidden, value);
     }
 
-    private IReadOnlyList<FileItemViewModel> _visibleItems = [];
-    public IReadOnlyList<FileItemViewModel> VisibleItems
+    private readonly BulkObservableCollection<FileItemViewModel> _visibleItems = [];
+    public IReadOnlyList<FileItemViewModel> VisibleItems => _visibleItems;
+
+    private void PublishVisibleItems(IReadOnlyList<FileItemViewModel> desired)
     {
-        get => _visibleItems;
-        private set
+        SyncVisibleItems(desired);
+        OnPropertyChanged(nameof(VisibleCount));
+        OnPropertyChanged(nameof(ItemCountText));
+        OnPropertyChanged(nameof(CanSelectAll));
+        UpdateEmptyState();
+    }
+
+    /// <summary>
+    /// Updates the bound collection in place. Keeping the same item instances
+    /// and only emitting insert/remove/move notifications avoids recreating
+    /// every row (and dropping selection/scroll) on a lightweight refresh.
+    /// </summary>
+    private void SyncVisibleItems(IReadOnlyList<FileItemViewModel> desired)
+    {
+        if (_visibleItems.Count == desired.Count)
         {
-            if (SetProperty(ref _visibleItems, value))
+            var identical = true;
+            for (var i = 0; i < desired.Count; i++)
             {
-                OnPropertyChanged(nameof(VisibleCount));
-                UpdateEmptyState();
-                OnPropertyChanged(nameof(CanSelectAll));
+                if (!ReferenceEquals(_visibleItems[i], desired[i]))
+                {
+                    identical = false;
+                    break;
+                }
             }
+            if (identical)
+                return;
+        }
+
+        var desiredSet = new HashSet<FileItemViewModel>(desired, ReferenceEqualityComparer.Instance);
+        var shared = false;
+        foreach (var item in _visibleItems)
+        {
+            if (desiredSet.Contains(item))
+            {
+                shared = true;
+                break;
+            }
+        }
+
+        if (!shared || desired.Count == 0)
+        {
+            if (_visibleItems.Count > 0 || desired.Count > 0)
+                _visibleItems.ResetWith(desired);
+        }
+        else
+        {
+            for (var i = _visibleItems.Count - 1; i >= 0; i--)
+            {
+                if (!desiredSet.Contains(_visibleItems[i]))
+                    _visibleItems.RemoveAt(i);
+            }
+
+            var indexMap = new Dictionary<FileItemViewModel, int>(
+                _visibleItems.Count, ReferenceEqualityComparer.Instance);
+            for (var i = 0; i < _visibleItems.Count; i++)
+                indexMap[_visibleItems[i]] = i;
+
+            var mismatches = 0;
+            for (var i = 0; i < desired.Count; i++)
+            {
+                if (i >= _visibleItems.Count || !ReferenceEquals(_visibleItems[i], desired[i]))
+                    mismatches++;
+            }
+
+            if (desired.Count > 2000 && mismatches > 1000)
+            {
+                _visibleItems.ResetWith(desired);
+            }
+            else
+            {
+                for (var i = 0; i < desired.Count; i++)
+                {
+                    var item = desired[i];
+                    if (i < _visibleItems.Count && ReferenceEquals(_visibleItems[i], item))
+                        continue;
+
+                    if (indexMap.TryGetValue(item, out var currentIndex) &&
+                        currentIndex >= i && currentIndex < _visibleItems.Count &&
+                        ReferenceEquals(_visibleItems[currentIndex], item))
+                    {
+                        _visibleItems.Move(currentIndex, i);
+                        for (var j = currentIndex; j > i; j--)
+                            indexMap[_visibleItems[j]] = j;
+                        indexMap[item] = i;
+                    }
+                    else
+                    {
+                        _visibleItems.Insert(i, item);
+                        for (var j = _visibleItems.Count - 1; j > i; j--)
+                            indexMap[_visibleItems[j]] = j;
+                        indexMap[item] = i;
+                    }
+                }
+
+                while (_visibleItems.Count > desired.Count)
+                    _visibleItems.RemoveAt(_visibleItems.Count - 1);
+            }
+        }
+
+        var selectionRemoved = _selected.RemoveAll(item => !desiredSet.Contains(item));
+        if (selectionRemoved > 0)
+        {
+            PrimarySelection = _selected.FirstOrDefault();
+            UpdateSelectionDependentProperties();
         }
     }
 
@@ -405,9 +504,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 return L10n.Format("{0} 个结果", VisibleCount);
             if (IsTree && !HasFilter)
                 return L10n.Format("{0} 项", VisibleCount);
+            var baseCount = ShowHidden ? _entries.Count : _entries.Count(item => !item.IsHidden);
             if (HasFilter)
-                return L10n.Format("{0} / {1} 项", VisibleCount, _entries.Count);
-            return L10n.Format("{0} 项", _entries.Count);
+                return L10n.Format("{0} / {1} 项", VisibleCount, baseCount);
+            return L10n.Format("{0} 项", baseCount);
         }
     }
 
@@ -581,20 +681,37 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var locationKey = FileSystem.Id + "|" + FileSystem.NormalizePath(CurrentPath);
+        var sameLocation = string.Equals(_entriesLocationKey, locationKey, StringComparison.Ordinal);
+        var silentRefresh = sameLocation && !HasError;
+
         _loadCts?.Cancel();
         _loadCts?.Dispose();
         _gitCts?.Cancel();
         _gitCts?.Dispose();
         _gitCts = null;
+        lock (_watchSync)
+        {
+            // A load performed after a filesystem event already observes its
+            // result, so drop the pending debounce to avoid a duplicate reload.
+            _watchDebounce?.Cancel();
+            _watchDebounce?.Dispose();
+            _watchDebounce = null;
+            _watchRefreshPending = false;
+        }
         _loadCts = new CancellationTokenSource();
         var cancellationToken = _loadCts.Token;
         var version = ++_loadVersion;
         ApplyFolderViewState();
 
-        IsLoading = true;
+        // Only cover the pane with the loading overlay when opening a folder;
+        // an in-place refresh keeps the current rows visible until they update.
+        if (!silentRefresh)
+            IsLoading = true;
         HasError = false;
         ErrorMessage = null;
-        IsEmpty = false;
+        if (!silentRefresh)
+            IsEmpty = false;
         SetTrashPermissionHelp(false);
         StartWatcher();
 
@@ -625,15 +742,36 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             if (version != _loadVersion || cancellationToken.IsCancellationRequested)
                 return;
 
-            _entries.Clear();
+            Dictionary<string, FileItemViewModel>? existingByPath = null;
+            if (sameLocation && _entries.Count > 0)
+            {
+                existingByPath = new Dictionary<string, FileItemViewModel>(
+                    FileSystem.IsCaseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+                foreach (var item in _entries)
+                {
+                    if (!item.IsGroupHeader)
+                        existingByPath[item.Path] = item;
+                }
+            }
+
+            var nextEntries = new List<FileItemViewModel>(entries.Count);
             foreach (var entry in entries)
             {
-                if (!ShowHidden && entry.IsHidden)
-                    continue;
-                var item = new FileItemViewModel(entry, isLocal: FileSystem.IsLocal);
-                ApplyTagItem(item);
-                _entries.Add(item);
+                if (existingByPath is not null && existingByPath.Remove(entry.Path, out var existing))
+                {
+                    existing.UpdateEntry(entry);
+                    nextEntries.Add(existing);
+                }
+                else
+                {
+                    var item = new FileItemViewModel(entry, isLocal: FileSystem.IsLocal);
+                    ApplyTagItem(item);
+                    nextEntries.Add(item);
+                }
             }
+            _entries.Clear();
+            _entries.AddRange(nextEntries);
+            _entriesLocationKey = locationKey;
 
             if (IsTree)
                 await ReloadExpandedTreeAsync(cancellationToken).ConfigureAwait(true);
@@ -687,7 +825,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 }
             }
             _entries.Clear();
-            VisibleItems = [];
+            _entriesLocationKey = null;
+            PublishVisibleItems([]);
             HasError = true;
             var trashPermissionError = IsTrash && ex is UnauthorizedAccessException;
             SetTrashPermissionHelp(trashPermissionError);
@@ -2872,7 +3011,6 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         FilterText = string.Empty;
         UpdateTitle();
         _searchResults.Clear();
-        VisibleItems = [];
         ApplySortAndFilter();
         OnPropertyChanged(nameof(ItemCountText));
     }
@@ -2910,7 +3048,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         HasError = false;
         Title = L10n.T("搜索结果");
         _searchResults.Clear();
-        VisibleItems = _searchResults;
+        PublishVisibleItems([]);
         SearchStatus = L10n.T("正在搜索…");
         OnPropertyChanged(nameof(ItemCountText));
 
@@ -2943,9 +3081,15 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                     FileSystem.IsLocal);
                 ApplyTagItem(resultItem);
                 _searchResults.Add(resultItem);
+                _visibleItems.Add(resultItem);
                 count++;
                 if (count % 20 == 0)
+                {
+                    OnPropertyChanged(nameof(VisibleCount));
+                    OnPropertyChanged(nameof(CanSelectAll));
+                    UpdateEmptyState();
                     SearchStatus = L10n.Format("正在搜索… 已找到 {0} 个", count);
+                }
             }
 
             if (!cancellationToken.IsCancellationRequested)
@@ -2996,6 +3140,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         _searchResults.Clear();
         foreach (var item in sorted)
             _searchResults.Add(item);
+        PublishVisibleItems(sorted);
     }
 
     private void CancelSearch()
@@ -3009,19 +3154,25 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private void ApplySortAndFilter()
     {
         OnPropertyChanged(nameof(ShowMiller));
-        if (IsMiller && !HasFilter && !IsSearchActive)
+        if (IsSearchActive)
+        {
+            if (_searchResults.Count > 0)
+                SortSearchResults();
+            return;
+        }
+        if (IsMiller && !HasFilter)
         {
             BuildMillerColumns();
             return;
         }
 
-        if (IsTree && !HasFilter && !IsSearchActive)
+        if (IsTree && !HasFilter)
         {
             BuildTreeRows();
             return;
         }
 
-        IEnumerable<FileItemViewModel> items = _entries;
+        IEnumerable<FileItemViewModel> items = _entries.Where(item => ShowHidden || !item.IsHidden);
         if (!string.IsNullOrWhiteSpace(FilterText))
         {
             var parsed = SearchQuery.Parse(FilterText.Trim());
@@ -3042,9 +3193,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             item.ShowTreeExpander = false;
         }
 
-        VisibleItems = BuildListWithGroups(list);
-        OnPropertyChanged(nameof(ItemCountText));
-        UpdateEmptyState();
+        PublishVisibleItems(BuildListWithGroups(list));
     }
 
     private IReadOnlyList<FileItemViewModel> BuildListWithGroups(IReadOnlyList<FileItemViewModel> items)
@@ -3147,9 +3296,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         MillerColumns.Clear();
         var column = new MillerColumnViewModel(CurrentPath, Title, first) { IsActive = true };
         MillerColumns.Add(column);
-        VisibleItems = first;
-        OnPropertyChanged(nameof(ItemCountText));
-        UpdateEmptyState();
+        PublishVisibleItems(first);
         ApplyGitStatus(_gitStatus);
     }
 
@@ -3247,9 +3394,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         var comparer = new FileEntryComparer(SortColumn, SortDescending, FoldersFirst);
         var rows = new List<FileItemViewModel>();
         AddTreeRows(_entries.OrderBy(item => item.Entry, comparer), 0, rows, comparer);
-        VisibleItems = rows;
-        OnPropertyChanged(nameof(ItemCountText));
-        UpdateEmptyState();
+        PublishVisibleItems(rows);
         ApplyGitStatus(_gitStatus);
     }
 
@@ -3258,6 +3403,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     {
         foreach (var item in items)
         {
+            if (!ShowHidden && item.IsHidden)
+                continue;
             item.Depth = depth;
             item.ShowTreeExpander = item.IsDirectory;
             var key = TreeKey(item.Path);
@@ -3335,7 +3482,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
     private void UpdateEmptyState()
     {
-        IsEmpty = !IsLoading && !HasError && VisibleItems.Count == 0;
+        IsEmpty = !IsLoading && !HasError && !IsSearching && VisibleItems.Count == 0;
         EmptyHint = IsSearchActive
             ? L10n.T("没有搜索结果")
             : HasFilter ? L10n.T("没有匹配的项目") : L10n.T("此文件夹为空");
@@ -3565,7 +3712,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private void RefreshThumbnails()
     {
         foreach (var item in _entries)
-            item.Thumbnail = null;
+        {
+            if (ShowHidden || !item.IsHidden)
+                item.Thumbnail = null;
+        }
         StartThumbnailLoading();
     }
 
@@ -3576,7 +3726,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         _thumbCts = null;
 
         var thumbnailLimit = FileSystem.IsLocal ? 700 : 120;
-        if (!IsGrid || !_services.Settings.Current.ShowThumbnails || _entries.Count > thumbnailLimit)
+        if (!IsGrid || !_services.Settings.Current.ShowThumbnails ||
+            _entries.Count(item => ShowHidden || !item.IsHidden) > thumbnailLimit)
             return;
 
         _thumbCts = new CancellationTokenSource();
@@ -3590,6 +3741,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         {
             if (cancellationToken.IsCancellationRequested)
                 return;
+            if (!ShowHidden && item.IsHidden)
+                continue;
             if (item.IsDirectory || item.Thumbnail is not null)
                 continue;
             if (!ThumbnailService.CanThumbnail(item.Entry, FileSystem.IsLocal))
@@ -3679,6 +3832,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         if (_disposed)
             return;
 
+        var scheduledLoadVersion = Volatile.Read(ref _loadVersion);
         CancellationTokenSource cts;
         lock (_watchSync)
         {
@@ -3699,6 +3853,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (_disposed)
+                        return;
+                    // A load that started after this event already listed the
+                    // folder with the change applied; skip the duplicate reload.
+                    if (_loadVersion != scheduledLoadVersion)
                         return;
                     if (IsLoading || IsSearchActive)
                     {
@@ -3727,13 +3885,18 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         {
             _lastShowHidden = settings.ShowHidden;
             ShowHidden = settings.ShowHidden;
-            _ = LoadAsync().ConfigureAwait(true);
+            // The directory listing already contains hidden entries; re-filter
+            // in place instead of re-reading the folder and flashing the list.
+            ApplySortAndFilter();
         }
 
         if (settings.MacAppBundles != _lastMacAppBundles)
         {
             _lastMacAppBundles = settings.MacAppBundles;
-            _ = LoadAsync().ConfigureAwait(true);
+            // App bundle classification is derived from the setting; update
+            // existing rows instead of re-reading the folder.
+            foreach (var item in _entries)
+                item.UpdateEntry(item.Entry);
         }
 
         RefreshColumnLayout();

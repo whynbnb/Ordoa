@@ -12,11 +12,14 @@ namespace Ordoa.App.ViewModels;
 
 public sealed partial class FileItemViewModel : ObservableObject
 {
-    private readonly FileVisual _visual;
+    private FileEntry _entry;
+    private FileVisual _visual;
+    private readonly bool _isLocal;
 
     public FileItemViewModel(FileEntry entry, string? displayLocation = null, bool isLocal = true)
     {
-        Entry = entry;
+        _entry = entry;
+        _isLocal = isLocal;
         IsApplicationBundle = MacAppBundles.IsApplication(entry, isLocal);
         _visual = FileIconCatalog.For(entry, IsApplicationBundle);
         DisplayLocation = displayLocation ?? entry.Path;
@@ -38,17 +41,71 @@ public sealed partial class FileItemViewModel : ObservableObject
     public bool IsGroupHeader { get; private init; }
     public string GroupHeaderText { get; private init; } = string.Empty;
 
-    public FileEntry Entry { get; }
+    public FileEntry Entry => _entry;
     public string Name => Entry.Name;
     public string Path => Entry.Path;
     public bool IsDirectory => Entry.IsDirectory;
-    public bool IsApplicationBundle { get; }
+    public bool IsApplicationBundle { get; private set; }
     public bool IsSymlink => Entry.IsSymlink;
     public bool IsHidden => Entry.IsHidden;
     public string Extension => Entry.Extension;
     public string DisplayLocation { get; }
     public Geometry Icon => _visual.Geometry;
     public IBrush IconBrush => _visual.Brush;
+
+    /// <summary>
+    /// Refreshes the backing entry in place when a directory is re-listed so
+    /// the list can keep the same view-model instance and selection.
+    /// </summary>
+    public void UpdateEntry(FileEntry entry)
+    {
+        var isApplicationBundle = MacAppBundles.IsApplication(entry, _isLocal);
+        if (HasSameDisplayedEntry(_entry, entry) && isApplicationBundle == IsApplicationBundle)
+            return;
+
+        _entry = entry;
+        IsApplicationBundle = isApplicationBundle;
+        _visual = FileIconCatalog.For(entry, IsApplicationBundle);
+
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(Path));
+        OnPropertyChanged(nameof(IsDirectory));
+        OnPropertyChanged(nameof(IsApplicationBundle));
+        OnPropertyChanged(nameof(IsSymlink));
+        OnPropertyChanged(nameof(IsHidden));
+        OnPropertyChanged(nameof(Extension));
+        OnPropertyChanged(nameof(Icon));
+        OnPropertyChanged(nameof(IconBrush));
+        OnPropertyChanged(nameof(SizeText));
+        OnPropertyChanged(nameof(ModifiedText));
+        OnPropertyChanged(nameof(TypeText));
+        OnPropertyChanged(nameof(PermissionText));
+        OnPropertyChanged(nameof(OwnerText));
+        OnPropertyChanged(nameof(OwnershipText));
+        OnPropertyChanged(nameof(GridSubtitle));
+        OnPropertyChanged(nameof(OriginalPath));
+        OnPropertyChanged(nameof(LinkTarget));
+        OnPropertyChanged(nameof(IsTrashItem));
+        OnPropertyChanged(nameof(DeletedText));
+        OnPropertyChanged(nameof(TooltipText));
+    }
+
+    private static bool HasSameDisplayedEntry(FileEntry current, FileEntry next)
+        => string.Equals(current.Name, next.Name, StringComparison.Ordinal) &&
+           string.Equals(current.Path, next.Path, StringComparison.Ordinal) &&
+           current.Kind == next.Kind &&
+           current.Size == next.Size &&
+           current.Modified == next.Modified &&
+           current.IsHidden == next.IsHidden &&
+           current.IsReadOnly == next.IsReadOnly &&
+           current.IsSymlink == next.IsSymlink &&
+           string.Equals(current.LinkTarget, next.LinkTarget, StringComparison.Ordinal) &&
+           current.UnixMode == next.UnixMode &&
+           string.Equals(current.MimeType, next.MimeType, StringComparison.Ordinal) &&
+           string.Equals(current.Owner, next.Owner, StringComparison.Ordinal) &&
+           string.Equals(current.Group, next.Group, StringComparison.Ordinal) &&
+           string.Equals(current.OriginalPath, next.OriginalPath, StringComparison.Ordinal) &&
+           current.DeletedAt == next.DeletedAt;
 
     public void RefreshLocalization()
     {
