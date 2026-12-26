@@ -57,8 +57,15 @@ internal static class Program
     // Avalonia configuration; also used by the visual designer.
     public static AppBuilder BuildAvaloniaApp()
     {
+        // Avalonia 12.2.1 marks its X11 drawn-decorations switch experimental.
+#pragma warning disable AVALONIA_X11_CSD
         var builder = AppBuilder.Configure<App>()
-            .UsePlatformDetect();
+            .UsePlatformDetect()
+            // Let ExtendClientAreaToDecorationsHint hide window-manager
+            // decorations so the app-drawn immersive title bar is the only
+            // title bar on X11 (including KWin under XWayland).
+            .With(new X11PlatformOptions { EnableDrawnDecorations = true });
+#pragma warning restore AVALONIA_X11_CSD
 
         // 在 Wayland 会话中优先使用原生 Wayland 后端；
         // 没有可用的合成器或非 Linux 平台时自动回退到 X11/Win32/macOS。

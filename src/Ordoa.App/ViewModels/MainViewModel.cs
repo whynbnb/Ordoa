@@ -29,6 +29,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _disposed;
     private bool _refreshingSidebar;
     private bool _settingsDialogOpen;
+    private Avalonia.Controls.Window? _window;
+    private bool _lastSystemWindowFrame;
 
     public MainViewModel(AppServices services, bool restoreSession = true,
         string? startupLocation = null, IReadOnlyList<string>? startupSelection = null)
@@ -43,6 +45,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _sidebarVisible = services.Settings.Current.ShowSidebar;
         _sidebarWidth = services.Settings.Current.SidebarWidth;
         _isTransferPanelOpen = false;
+        _lastSystemWindowFrame = services.Settings.Current.UseSystemWindowFrame;
 
         services.Settings.Changed += OnSettingsChanged;
         L10n.LanguageChanged += OnLanguageChanged;
@@ -57,6 +60,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public AppServices Services => _services;
     public FilePreviewViewModel Preview { get; }
     public FilePreviewViewModel PreviewPanel { get; }
+
+    public void AttachWindow(Avalonia.Controls.Window window)
+    {
+        _window = window;
+        NotifyWindowFrameChanged();
+    }
 
     public ObservableCollection<TabViewModel> Tabs { get; } = [];
 
@@ -184,7 +193,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool UseSystemWindowFrame => _services.Settings.Current.UseSystemWindowFrame;
 
-    public bool IsImmersiveWindow => !UseSystemWindowFrame;
+    public bool IsImmersiveWindow => _window is not null &&
+                                     ThemeService.TryGetImmersiveFrame(_window, out var immersive)
+        ? immersive
+        : !UseSystemWindowFrame;
 
     public bool IsMacOS => OperatingSystem.IsMacOS();
 
@@ -2328,19 +2340,33 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         NotifyPreviewPanelLayoutChanged();
         ThemeService.Apply(_services.Settings.Current);
+        var requestedSystemFrame = _services.Settings.Current.UseSystemWindowFrame;
+        var frameSettingChanged = requestedSystemFrame != _lastSystemWindowFrame;
+        _lastSystemWindowFrame = requestedSystemFrame;
         foreach (var window in _services.Windows.Windows)
         {
             ThemeService.ApplyDensity(window, _services.Settings.Current.CompactMode);
-            ThemeService.ApplyWindowFrame(window, _services.Settings.Current.UseSystemWindowFrame);
+            ThemeService.ApplyWindowFrame(window, requestedSystemFrame);
         }
 
+        NotifyWindowFrameChanged();
+        if (frameSettingChanged && requestedSystemFrame && _window is not null &&
+            IsImmersiveWindow && ReferenceEquals(_window, _services.Windows.ActiveWindow))
+        {
+            AddToast(L10n.T("需要重启 Ordoa 才能切换为系统标题栏"),
+                L10n.T("Wayland 下当前窗口会保留沉浸式标题栏"), ToastKind.Info);
+        }
+        BuildPaletteCommands();
+    }
+
+    private void NotifyWindowFrameChanged()
+    {
         OnPropertyChanged(nameof(UseSystemWindowFrame));
         OnPropertyChanged(nameof(IsImmersiveWindow));
         OnPropertyChanged(nameof(ShowSidebarBranding));
         OnPropertyChanged(nameof(ShowWindowCaptionButtons));
         OnPropertyChanged(nameof(ReserveMacOSTrafficLights));
         OnPropertyChanged(nameof(ReserveMacOSTrafficLightsInTitleBar));
-        BuildPaletteCommands();
     }
 
     private void OnConnectionsChanged(object? sender, EventArgs e)
@@ -2483,6 +2509,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        _window = null;
         _ready.TrySetResult(false);
         _services.Settings.Changed -= OnSettingsChanged;
         L10n.LanguageChanged -= OnLanguageChanged;

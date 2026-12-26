@@ -590,6 +590,8 @@
  "窗口": "Window",
  "使用系统标题栏（非沉浸式）": "Use system title bar (non-immersive)",
  "关闭时使用沉浸式自绘标题栏；打开时保留系统非客户区。": "When off, use the immersive app-drawn title bar; when on, keep the system non-client area.",
+ "需要重启 Ordoa 才能切换为系统标题栏": "Restart Ordoa to switch to the system title bar",
+ "Wayland 下当前窗口会保留沉浸式标题栏": "The current window keeps its immersive title bar on Wayland",
  "最小化": "Minimize",
  "最大化 / 还原": "Maximize / Restore",
  "窗口按钮": "Window buttons",

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia.Media;
 using Avalonia.Controls;
 using Avalonia;
@@ -223,6 +224,14 @@ public static class ThemeService
 
     private static SolidColorBrush Brush(string hex) => new(Color.Parse(hex));
 
+    private sealed class WindowFrameState
+    {
+        public bool UsesSystemFrame { get; set; }
+        public bool ClientSideSticky { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<Window, WindowFrameState> FrameStates = new();
+
     /// <summary>
     /// Switches between the normal platform title bar and the immersive
     /// title bar. On macOS the native traffic lights stay visible while the
@@ -230,23 +239,63 @@ public static class ThemeService
     /// </summary>
     public static void ApplyWindowFrame(Window window, bool useSystemWindowFrame)
     {
+        var state = FrameStates.GetOrCreateValue(window);
         if (useSystemWindowFrame)
         {
+            // Wayland's xdg-decoration v1 forbids creating a decoration object
+            // again after a client-side window tore it down. Keep the immersive
+            // frame usable for this window; restart/new windows get the system
+            // title bar once the setting is saved.
+            if (IsWaylandWindow(window) && state.ClientSideSticky)
+            {
+                state.UsesSystemFrame = false;
+                return;
+            }
+
             window.ExtendClientAreaToDecorationsHint = false;
             window.ExtendClientAreaTitleBarHeightHint = -1;
             window.WindowDecorations = WindowDecorations.Full;
+            state.UsesSystemFrame = true;
             return;
         }
 
         // On macOS this keeps the native traffic lights, while the client
-        // area renders underneath the transparent title bar. On Windows/Linux
+        // area renders underneath the transparent title bar. On Windows/X11
         // Full keeps native resize, snapping and animations; MainWindow's
         // WindowDrawnDecorations theme removes the default title text and
         // caption buttons, and the app draws its own title bar instead.
         window.ExtendClientAreaToDecorationsHint = true;
         window.ExtendClientAreaTitleBarHeightHint = 41;
-        window.WindowDecorations = WindowDecorations.Full;
+        if (IsWaylandWindow(window))
+        {
+            // Wayland Full negotiates server-side decorations. Compositors
+            // such as KWin enforce them and draw a native title bar above the
+            // app's own one. BorderOnly tears down xdg-decoration and switches
+            // this window to client-side decorations instead.
+            state.ClientSideSticky = true;
+            window.WindowDecorations = WindowDecorations.BorderOnly;
+        }
+        else
+        {
+            window.WindowDecorations = WindowDecorations.Full;
+        }
+        state.UsesSystemFrame = false;
     }
+
+    public static bool TryGetImmersiveFrame(Window window, out bool immersive)
+    {
+        if (FrameStates.TryGetValue(window, out var state))
+        {
+            immersive = !state.UsesSystemFrame;
+            return true;
+        }
+        immersive = true;
+        return false;
+    }
+
+    private static bool IsWaylandWindow(Window window)
+        => window.PlatformImpl?.GetType().Namespace is { } ns &&
+           ns.StartsWith("Avalonia.Wayland", StringComparison.Ordinal);
 
     public static void ApplyAccent(AccentKind accent, bool dark)
     {

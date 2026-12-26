@@ -172,6 +172,7 @@ public partial class MainWindow : Window
         _viewModel = DataContext as MainViewModel;
         if (_viewModel is not null)
         {
+            _viewModel.AttachWindow(this);
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.CloseWindowRequested += OnCloseWindowRequested;
             _viewModel.ActiveTabChanged += OnActiveTabChanged;
