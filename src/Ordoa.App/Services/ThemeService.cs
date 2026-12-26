@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
 using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Styling;
@@ -92,6 +94,8 @@ public static class ThemeService
     private static AccentKind _accent = AccentKind.Jade;
     private static bool _highContrast;
     private static bool _themeSubscribed;
+    private static bool _platformThemeSubscribed;
+    private static AppTheme _theme = AppTheme.System;
 
     private static readonly string[] HighContrastExtraKeys =
     [
@@ -107,16 +111,17 @@ public static class ThemeService
         _background = settings.DarkBackground;
         _accent = settings.Accent;
         _highContrast = settings.Theme == AppTheme.HighContrast;
+        _theme = settings.Theme;
 
-        app.RequestedThemeVariant = settings.Theme switch
+        var variant = settings.Theme switch
         {
             AppTheme.Light => ThemeVariant.Light,
             AppTheme.Dark => ThemeVariant.Dark,
             AppTheme.HighContrast => ThemeVariant.Dark,
-            _ => ThemeVariant.Default,
+            _ => ResolveSystemTheme(app),
         };
-
-        ApplyCurrentTheme(app);
+        app.RequestedThemeVariant = variant;
+        ApplyCurrentTheme(app, variant == ThemeVariant.Dark);
 
         if (!_themeSubscribed)
         {
@@ -126,12 +131,48 @@ public static class ThemeService
                 if (Application.Current is { } current)
                     ApplyCurrentTheme(current);
             };
+            if (app.PlatformSettings is { } platformSettings && !_platformThemeSubscribed)
+            {
+                _platformThemeSubscribed = true;
+                platformSettings.ColorValuesChanged += (_, _) =>
+                {
+                    if (Dispatcher.UIThread.CheckAccess())
+                        RefreshSystemTheme();
+                    else
+                        Dispatcher.UIThread.Post(RefreshSystemTheme);
+                };
+            }
         }
     }
 
-    private static void ApplyCurrentTheme(Application app)
+    private static ThemeVariant ResolveSystemTheme(Application app)
     {
-        var isDark = app.ActualThemeVariant == ThemeVariant.Dark;
+        try
+        {
+            if (app.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark)
+                return ThemeVariant.Dark;
+            return ThemeVariant.Light;
+        }
+        catch
+        {
+            return app.ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        }
+    }
+
+    private static void RefreshSystemTheme()
+    {
+        if (_theme != AppTheme.System || Application.Current is not { } app)
+            return;
+        var variant = ResolveSystemTheme(app);
+        if (app.RequestedThemeVariant != variant)
+            app.RequestedThemeVariant = variant;
+        else
+            ApplyCurrentTheme(app, variant == ThemeVariant.Dark);
+    }
+
+    private static void ApplyCurrentTheme(Application app, bool? darkOverride = null)
+    {
+        var isDark = darkOverride ?? app.ActualThemeVariant == ThemeVariant.Dark;
         ApplyAccent(_accent, isDark);
         if (_highContrast)
             ApplyHighContrastPalette();

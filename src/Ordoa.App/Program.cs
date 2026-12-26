@@ -11,6 +11,7 @@ internal static class Program
     public static string[] StartupArguments { get; private set; } = [];
     public static bool IsFileManagerService { get; private set; }
     private static bool _forceWaylandClientSide = true;
+    internal static bool ForceClientSideDecorations => _forceWaylandClientSide;
 
     [STAThread]
     public static int Main(string[] args)
@@ -60,14 +61,18 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp()
     {
         // Avalonia 12.2.1 marks its X11 drawn-decorations switch experimental.
-#pragma warning disable AVALONIA_X11_CSD
+#pragma warning disable AVALONIA_X11_CSD, AVALONIA_X11_FORCE_CSD
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
             // Let ExtendClientAreaToDecorationsHint hide window-manager
             // decorations so the app-drawn immersive title bar is the only
             // title bar on X11 (including KWin under XWayland).
-            .With(new X11PlatformOptions { EnableDrawnDecorations = true });
-#pragma warning restore AVALONIA_X11_CSD
+            .With(new X11PlatformOptions
+            {
+                EnableDrawnDecorations = true,
+                ForceDrawnDecorations = _forceWaylandClientSide,
+            });
+#pragma warning restore AVALONIA_X11_CSD, AVALONIA_X11_FORCE_CSD
 
         // 在 Wayland 会话中优先使用原生 Wayland 后端；
         // 没有可用的合成器或非 Linux 平台时自动回退到 X11/Win32/macOS。

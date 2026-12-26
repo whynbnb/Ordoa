@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Ordoa.App.ViewModels.Dialogs;
 using Ordoa.App.Views;
@@ -444,6 +445,7 @@ public sealed class DialogService : IDialogService
 
     private async Task<TResult?> ShowDialogAsync<TResult>(string kind, Window dialog, Window owner)
     {
+        PrepareDialogFrame(dialog);
         _openDialogs.Add((kind, dialog));
         try
         {
@@ -457,6 +459,7 @@ public sealed class DialogService : IDialogService
 
     private async Task ShowDialogAsync(string kind, Window dialog, Window owner)
     {
+        PrepareDialogFrame(dialog);
         _openDialogs.Add((kind, dialog));
         try
         {
@@ -466,6 +469,14 @@ public sealed class DialogService : IDialogService
         {
             RemoveDialog(dialog);
         }
+    }
+
+    private static void PrepareDialogFrame(Window dialog)
+    {
+        if (!OperatingSystem.IsLinux() || !Program.ForceClientSideDecorations)
+            return;
+        dialog.Background = Brushes.Transparent;
+        dialog.TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
     }
 
     private void RemoveDialog(Window dialog)

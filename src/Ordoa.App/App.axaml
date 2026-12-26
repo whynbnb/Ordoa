@@ -3,6 +3,9 @@
              xmlns:vm="using:Ordoa.App.ViewModels"
              xmlns:views="using:Ordoa.App.Views"
              xmlns:conv="using:Ordoa.App.Converters"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:xt="using:Avalonia.Markup.Xaml.Templates"
+             xmlns:loc="using:Ordoa.App.Localization"
              x:Class="Ordoa.App.App"
              Name="Ordoa"
              RequestedThemeVariant="Default">
@@ -25,11 +28,116 @@
       <conv:BoolToOpacityConverter x:Key="BoolToOpacityConverter" />
       <conv:DoubleToPercentageConverter x:Key="PercentageConverter" />
       <conv:SortArrowConverter x:Key="SortArrowConverter" />
+
+      <!-- Breeze-style captions for dialogs running with drawn decorations. -->
+      <ControlTheme x:Key="BreezeDialogCaptionButton" TargetType="Button">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <ContentPresenter Background="{TemplateBinding Background}"
+                              CornerRadius="{TemplateBinding CornerRadius}"
+                              Content="{TemplateBinding Content}"
+                              HorizontalContentAlignment="Center"
+                              VerticalContentAlignment="Center" />
+          </ControlTemplate>
+        </Setter>
+      </ControlTheme>
+
+      <!-- Dialog windows mirror Breeze GTK decorations: rounded 5px frame,
+           10px shadow margin and a compact Breeze title bar. MainWindow
+           overrides this with its own immersive header theme. -->
+      <ControlTheme x:Key="{x:Type chrome:WindowDrawnDecorations}"
+                    TargetType="chrome:WindowDrawnDecorations">
+        <Setter Property="DefaultTitleBarHeight" Value="30" />
+        <Setter Property="DefaultFrameThickness" Value="0" />
+        <Setter Property="DefaultShadowThickness" Value="10" />
+        <Setter Property="Template">
+          <xt:WindowDrawnDecorationsTemplate>
+            <chrome:WindowDrawnDecorationsContent>
+              <chrome:WindowDrawnDecorationsContent.Underlay>
+                <Panel x:Name="PART_UnderlayWrapper">
+                  <Border x:Name="PART_WindowBorder"
+                          Background="{DynamicResource WindowBackgroundBrush}"
+                          BoxShadow="0 0 16 0 #80000000, 0 2 8 0 #4D000000"
+                          CornerRadius="5" />
+                  <Border x:Name="PART_TitleBar"
+                          Height="{TemplateBinding TitleBarHeight}"
+                          VerticalAlignment="Top"
+                          Background="{DynamicResource SidebarBrush}"
+                          BorderBrush="{DynamicResource BorderBrush}"
+                          BorderThickness="0,0,0,1"
+                          CornerRadius="5,5,0,0"
+                          WindowDecorationProperties.ElementRole="TitleBar" />
+                </Panel>
+              </chrome:WindowDrawnDecorationsContent.Underlay>
+              <chrome:WindowDrawnDecorationsContent.Overlay>
+                <Panel x:Name="PART_OverlayWrapper">
+                  <Grid Height="{TemplateBinding TitleBarHeight}" VerticalAlignment="Top"
+                        ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="{TemplateBinding Title}"
+                               Margin="38,0" VerticalAlignment="Center" HorizontalAlignment="Center"
+                               FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
+                    <Button Grid.Column="1" x:Name="PART_CloseButton"
+                            Theme="{StaticResource BreezeDialogCaptionButton}"
+                            Classes="dialogcaption dialogclose"
+                            Margin="0,0,8,0" VerticalAlignment="Center"
+                            ToolTip.Tip="{loc:Tr 关闭}">
+                      <Viewbox Width="16" Height="16" Stretch="Uniform">
+                        <Path Classes="dialogglyph" Data="{StaticResource IconCloseWindow}"
+                              Width="36" Height="36" Stretch="None" />
+                      </Viewbox>
+                    </Button>
+                  </Grid>
+                </Panel>
+              </chrome:WindowDrawnDecorationsContent.Overlay>
+            </chrome:WindowDrawnDecorationsContent>
+          </xt:WindowDrawnDecorationsTemplate>
+        </Setter>
+        <Style Selector="^ /template/ Panel#PART_UnderlayWrapper">
+          <Setter Property="Margin" Value="{TemplateBinding ShadowThickness}" />
+        </Style>
+        <Style Selector="^ /template/ Panel#PART_OverlayWrapper">
+          <Setter Property="Margin" Value="{TemplateBinding ShadowThickness}" />
+        </Style>
+        <Style Selector="^:maximized /template/ Border#PART_WindowBorder">
+          <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="^:maximized /template/ Border#PART_TitleBar">
+          <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="^:fullscreen /template/ Border#PART_WindowBorder">
+          <Setter Property="CornerRadius" Value="0" />
+        </Style>
+      </ControlTheme>
     </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://Ordoa/Styles/Theme.axaml" />
+    <Style Selector="Button.dialogcaption /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Path.dialogglyph">
+      <Setter Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.dialogcaption:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.dialogcaption:pointerover Path.dialogglyph">
+      <Setter Property="Fill" Value="{DynamicResource WindowBackgroundBrush}" />
+    </Style>
+    <Style Selector="Button.dialogclose:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FF98A2" />
+    </Style>
+    <Style Selector="Button.dialogclose:pointerover Path.dialogglyph">
+      <Setter Property="Fill" Value="#272C31" />
+    </Style>
   </Application.Styles>
 </Application>
