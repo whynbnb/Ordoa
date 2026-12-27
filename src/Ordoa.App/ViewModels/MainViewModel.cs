@@ -1159,30 +1159,54 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         AddToast(L10n.T("已卸载"), volume.Name, ToastKind.Success);
     }
 
+    public async Task DisconnectVolumeAsync(SidebarEntryViewModel entry)
+    {
+        var volume = FindVolume(entry);
+        if (volume is null || !volume.IsMounted)
+        {
+            AddToast(L10n.T("无法断开连接"), L10n.T("找不到已挂载的设备"), ToastKind.Error);
+            return;
+        }
+
+        var result = await VolumeService.DisconnectAsync(volume).ConfigureAwait(true);
+        if (!result.Success)
+        {
+            AddToast(L10n.T("断开连接失败"), result.Message, ToastKind.Error);
+            return;
+        }
+
+        await LeaveVolumeIfNeededAsync(volume.MountPoint).ConfigureAwait(true);
+        await RefreshSidebarAsync().ConfigureAwait(true);
+        AddToast(L10n.T("已断开连接"), volume.Name, ToastKind.Success);
+    }
+
     public async Task EjectVolumeAsync(SidebarEntryViewModel entry)
     {
         var volume = FindVolume(entry);
         if (volume is null || !volume.IsMounted)
         {
-            AddToast(L10n.T("无法弹出"), L10n.T("找不到已挂载的设备"), ToastKind.Error);
+            AddToast(L10n.T("无法推出"), L10n.T("找不到已挂载的设备"), ToastKind.Error);
             return;
         }
 
         var result = await VolumeService.EjectAsync(volume).ConfigureAwait(true);
         if (!result.Success)
         {
-            AddToast(L10n.T("弹出失败"), result.Message, ToastKind.Error);
+            AddToast(L10n.T("推出失败"), result.Message, ToastKind.Error);
             return;
         }
 
         await LeaveVolumeIfNeededAsync(volume.MountPoint).ConfigureAwait(true);
         await RefreshSidebarAsync().ConfigureAwait(true);
-        AddToast(L10n.T("已弹出"), volume.Name, ToastKind.Success);
+        AddToast(L10n.T("已推出"), volume.Name, ToastKind.Success);
     }
 
     private VolumeInfo? FindVolume(SidebarEntryViewModel entry)
         => _volumes.FirstOrDefault(volume =>
-            string.Equals(volume.Device, entry.VolumeDevice, StringComparison.Ordinal));
+              string.Equals(volume.MountPoint, entry.VolumeMountPoint, StringComparison.Ordinal)) ??
+           _volumes.FirstOrDefault(volume =>
+              !string.IsNullOrEmpty(entry.VolumeDevice) &&
+              string.Equals(volume.Device, entry.VolumeDevice, StringComparison.Ordinal));
 
     private async Task LeaveVolumeIfNeededAsync(string mountPoint)
     {
@@ -1194,8 +1218,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (!pane.FileSystem.IsLocal)
                 continue;
             var path = pane.CurrentPath;
-            if (!path.Equals(mountPoint, StringComparison.Ordinal) &&
-                !path.StartsWith(mountPoint.TrimEnd('/') + "/", StringComparison.Ordinal))
+            var comparison = OperatingSystem.IsLinux()
+                ? StringComparison.Ordinal
+                : StringComparison.OrdinalIgnoreCase;
+            if (!path.Equals(mountPoint, comparison) &&
+                !path.StartsWith(mountPoint.TrimEnd('/') + "/", comparison))
                 continue;
             try
             {
@@ -2035,14 +2062,31 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             };
             foreach (var volume in visibleVolumes)
             {
+                var kindLabel = volume.KindLabel;
                 volumes.Items.Add(new SidebarEntryViewModel
                 {
                     Label = volume.IsSystem ? L10n.T("系统") : volume.Name,
-                    Detail = volume.SizeText,
+                    Detail = string.IsNullOrEmpty(kindLabel)
+                        ? volume.SizeText
+                        : $"{kindLabel} · {volume.SizeText}",
 
                     Kind = SidebarEntryKind.Volume,
-                    Icon = FileIconCatalog.Resource(volume.IsNetwork ? "IconServer" : "IconDrive"),
-                    IconBrush = SidebarEntryViewModel.Brush(volume.IsNetwork ? "#5A9BD5" : "#7C8A99"),
+                    Icon = FileIconCatalog.Resource(volume.Kind switch
+                    {
+                        VolumeKind.Network => "IconServer",
+                        VolumeKind.DiskImage => "IconDisc",
+                        VolumeKind.Optical => "IconDisc",
+                        VolumeKind.Removable => "IconUsb",
+                        _ => "IconDrive",
+                    }),
+                    IconBrush = SidebarEntryViewModel.Brush(volume.Kind switch
+                    {
+                        VolumeKind.Network => "#5A9BD5",
+                        VolumeKind.DiskImage => "#8A6FC7",
+                        VolumeKind.Optical => "#8A6FC7",
+                        VolumeKind.Removable => "#4E9F8A",
+                        _ => "#7C8A99",
+                    }),
                     FileSystemId = "local",
                     Path = volume.MountPoint,
                     VolumeMountPoint = volume.MountPoint,
@@ -2051,6 +2095,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     CanMountVolume = volume.CanMount,
                     CanUnmountVolume = volume.CanUnmount,
                     CanEjectVolume = volume.CanEject,
+                    CanDisconnectVolume = volume.CanDisconnect,
                     ShowUsage = volume.UsedFraction is not null,
                     UsageFraction = volume.UsedFraction ?? 0,
                     ActivateAsync = ActivateSidebarEntryAsync,

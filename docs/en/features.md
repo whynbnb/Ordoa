@@ -33,6 +33,7 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - Settings can show or hide each common location in the sidebar's **Places** section, with one-click reset to defaults.
 - Sidebar sections can be shown/hidden, individually pinned to the top or bottom outside the scrolling area, and reordered from Settings; pinned sections stay visible while the remaining sections scroll.
 - On macOS the disk list shows the system disk and user volumes under `/Volumes` by default; Settings can disable disks, show hidden system volumes, or add arbitrary custom paths.
+- Disks are classified as local, removable/USB, mounted disk images (DMG/ISO), optical media, or network volumes. Disk images and removable media can be ejected, network mounts can be disconnected, and non-system local volumes can be unmounted; Linux also supports mounting unmounted removable devices.
 - Every disk in the sidebar can be shown or hidden individually in Settings; saving refreshes the sidebar immediately, and the disk section is omitted when everything is hidden.
 - On macOS, `.app` directories can be treated as applications: they show an application icon and type, launch on double-click, and offer **Show Package Contents** in the context menu. This can be disabled in Settings and is off by default on Linux and Windows.
 - Linux disks can be mounted, unmounted, and ejected (preferring `udisksctl`); unmounted removable devices also appear in the sidebar, and GVfs mounts (MTP cameras/phones, SMB, SFTP, and others) appear as disks automatically.

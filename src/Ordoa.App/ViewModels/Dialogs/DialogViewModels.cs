@@ -1023,11 +1023,14 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
                 var label = volume.IsSystem
                     ? L10n.T("系统")
                     : string.IsNullOrWhiteSpace(volume.Name) ? volume.MountPoint : volume.Name;
+                var kindLabel = volume.KindLabel;
                 Volumes.Add(new VolumeVisibilityViewModel
                 {
                     Key = volume.MountPoint,
                     Label = label,
-                    Detail = volume.MountPoint,
+                    Detail = string.IsNullOrEmpty(kindLabel)
+                        ? volume.MountPoint
+                        : $"{kindLabel} · {volume.MountPoint}",
                     IsVisible = current.TryGetValue(volume.MountPoint, out var visible)
                         ? visible
                         : !hidden.Contains(volume.MountPoint),

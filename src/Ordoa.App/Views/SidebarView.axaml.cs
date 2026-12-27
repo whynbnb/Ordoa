@@ -177,16 +177,19 @@ public partial class SidebarView : UserControl
 
         if (entry.Kind == SidebarEntryKind.Volume &&
             (entry.CanMountVolume && !entry.VolumeMounted ||
+             entry.CanDisconnectVolume && entry.VolumeMounted ||
              entry.CanUnmountVolume && entry.VolumeMounted ||
              entry.CanEjectVolume && entry.VolumeMounted))
         {
             menu.Items.Add(new Separator());
             if (entry.CanMountVolume && !entry.VolumeMounted)
                 menu.Items.Add(CreateItem(L10n.T("挂载"), () => vm.MountVolumeAsync(entry)));
+            if (entry.CanDisconnectVolume && entry.VolumeMounted)
+                menu.Items.Add(CreateItem(L10n.T("断开连接"), () => vm.DisconnectVolumeAsync(entry)));
             if (entry.CanUnmountVolume && entry.VolumeMounted)
                 menu.Items.Add(CreateItem(L10n.T("卸载"), () => vm.UnmountVolumeAsync(entry)));
             if (entry.CanEjectVolume && entry.VolumeMounted)
-                menu.Items.Add(CreateItem(L10n.T("弹出"), () => vm.EjectVolumeAsync(entry)));
+                menu.Items.Add(CreateItem(L10n.T("推出"), () => vm.EjectVolumeAsync(entry)));
         }
 
         if (entry.VolumeMounted &&
