@@ -1926,8 +1926,8 @@ public partial class PaneView : UserControl
         return new Avalonia.Controls.Shapes.Path
         {
             Data = geometry,
-            Width = 15,
-            Height = 15,
+            Width = 17,
+            Height = 17,
             Stretch = Stretch.Uniform,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,

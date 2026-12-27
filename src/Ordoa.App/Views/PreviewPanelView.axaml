@@ -28,7 +28,7 @@
       <Border Grid.Row="0" Padding="12,9,12,8" BorderBrush="{DynamicResource BorderBrush}"
               BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-          <Path Data="{Binding PreviewPanel.Icon}" Width="20" Height="20" Stretch="Uniform"
+          <Path Data="{Binding PreviewPanel.Icon}" Width="22" Height="22" Stretch="Uniform"
                 Fill="{Binding PreviewPanel.IconBrush}" VerticalAlignment="Center"
                 IsVisible="{Binding PreviewPanel.IsOpen}" />
           <Path Data="{StaticResource IconEye}" Width="20" Height="14" Stretch="Uniform"
@@ -49,32 +49,32 @@
           <Button Grid.Column="2" Classes="tool" Classes.toggled="{Binding PreviewPanel.WordWrap}"
                   Width="26" Height="26" Command="{Binding PreviewPanel.ToggleWordWrapCommand}"
                   IsVisible="{Binding PreviewPanel.CanWrap}" ToolTip.Tip="{loc:Tr 自动换行}">
-            <Path Data="{StaticResource IconWrap}" Width="14" Height="14" Stretch="Uniform"
+            <Path Data="{StaticResource IconWrap}" Width="16" Height="16" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="3" Classes="tool" Classes.toggled="{Binding PreviewPanel.ShowLineNumbers}"
                   Width="26" Height="26" Command="{Binding PreviewPanel.ToggleLineNumbersCommand}"
                   IsVisible="{Binding PreviewPanel.CanWrap}" ToolTip.Tip="{loc:Tr 显示行号}">
-            <Path Data="{StaticResource IconLineNumbers}" Width="14" Height="14" Stretch="Uniform"
+            <Path Data="{StaticResource IconLineNumbers}" Width="16" Height="16" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding PreviewPanel.IsAutoFormatActive}"
                   Width="26" Height="26" Command="{Binding PreviewPanel.ToggleAutoFormatCommand}"
                   IsVisible="{Binding PreviewPanel.CanWrap}" IsEnabled="{Binding PreviewPanel.CanAutoFormat}"
                   ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding PreviewPanel.AutoFormatTooltip}">
-            <Path Data="{StaticResource IconFormat}" Width="14" Height="14" Stretch="Uniform"
+            <Path Data="{StaticResource IconFormat}" Width="16" Height="16" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="5" Classes="tool" Width="26" Height="26"
                   Command="{Binding OpenPreviewPanelItemCommand}"
                   ToolTip.Tip="{loc:Tr 打开}" IsVisible="{Binding PreviewPanel.IsOpen}">
-            <Path Data="{StaticResource IconOpenExternal}" Width="14" Height="14" Stretch="Uniform"
+            <Path Data="{StaticResource IconOpenExternal}" Width="16" Height="16" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="6" Classes="tool" Width="26" Height="26"
                   Command="{Binding TogglePreviewPanelCommand}"
                   ToolTip.Tip="{loc:Tr 关闭预览面板 (F3)}">
-            <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
+            <Path Data="{StaticResource IconClose}" Width="13" Height="13" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
         </Grid>

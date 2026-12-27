@@ -85,7 +85,7 @@
 
       <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8"
                   IsVisible="{Binding ShowClean}">
-        <Path Data="{StaticResource IconCheckCircle}" Width="36" Height="36" Stretch="Uniform"
+        <Path Data="{StaticResource IconCheckCircle}" Width="40" Height="40" Stretch="Uniform"
               Fill="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" />
         <TextBlock Text="{loc:Tr 工作区干净}" Classes="caption" />
         <TextBlock Text="{loc:Tr 当前仓库没有未提交的变更。}" Classes="tiny" />

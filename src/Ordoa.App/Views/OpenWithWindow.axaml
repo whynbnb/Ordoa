@@ -79,7 +79,7 @@
               <DataTemplate x:DataType="vm:OpenWithAppViewModel">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                   <Border Classes="appicon">
-                    <Path Data="{StaticResource IconApps}" Width="18" Height="18" Stretch="Uniform"
+                    <Path Data="{StaticResource IconApps}" Width="20" Height="20" Stretch="Uniform"
                           Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center"
                           VerticalAlignment="Center" />
                   </Border>

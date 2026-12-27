@@ -110,9 +110,9 @@ public sealed partial class PaneViewModel
 
     public double TileIconSize => _gridThumbnailSize switch
     {
-        GridThumbnailSize.Small => 30,
-        GridThumbnailSize.Large => 64,
-        _ => 44,
+        GridThumbnailSize.Small => 34,
+        GridThumbnailSize.Large => 74,
+        _ => 50,
     };
 
     public double TileFontSize => _gridThumbnailSize switch

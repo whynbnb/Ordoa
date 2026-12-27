@@ -11,7 +11,7 @@
     <Border Grid.Row="0" IsVisible="{Binding IsFormattedPreview}"
             Background="{DynamicResource AccentSoftBrush}" Padding="12,6">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <Path Data="{StaticResource IconFormat}" Width="12" Height="12" Stretch="Uniform"
+        <Path Data="{StaticResource IconFormat}" Width="14" Height="14" Stretch="Uniform"
               Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
         <TextBlock Text="{loc:Tr 格式化预览：以下内容已自动排版，仅用于查看，不会修改原文件。}"
                    FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -45,7 +45,7 @@
             <DataTemplate x:DataType="services:PreviewRow">
               <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="8,3"
                     Opacity="{Binding Opacity}">
-                <Path Data="{Binding Icon}" Width="14" Height="14" Stretch="Uniform"
+                <Path Data="{Binding Icon}" Width="16" Height="16" Stretch="Uniform"
                       Fill="{Binding IconBrush}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11.5"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -66,7 +66,7 @@
 
       <StackPanel IsVisible="{Binding HasError}" HorizontalAlignment="Center"
                   VerticalAlignment="Center" Spacing="8" MaxWidth="320">
-        <Path Data="{StaticResource IconWarning}" Width="28" Height="28" Stretch="Uniform"
+        <Path Data="{StaticResource IconWarning}" Width="30" Height="30" Stretch="Uniform"
               Fill="{DynamicResource WarningBrush}" HorizontalAlignment="Center" />
         <TextBlock Text="{loc:Tr 无法生成预览}" Classes="h2" HorizontalAlignment="Center" />
         <TextBlock Text="{Binding Error}" Classes="caption" TextAlignment="Center"
@@ -75,7 +75,7 @@
 
       <StackPanel IsVisible="{Binding ShowPlaceholder}" HorizontalAlignment="Center"
                   VerticalAlignment="Center" Spacing="8" MaxWidth="320">
-        <Path Data="{Binding Icon}" Width="42" Height="42" Stretch="Uniform"
+        <Path Data="{Binding Icon}" Width="48" Height="48" Stretch="Uniform"
               Fill="{Binding IconBrush}" HorizontalAlignment="Center" />
         <TextBlock Text="{Binding KindLabel}" Classes="h2" HorizontalAlignment="Center" />
         <TextBlock Text="{Binding Notice}" Classes="caption" TextAlignment="Center"
@@ -105,28 +105,28 @@
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="7">
         <Button Classes="tool" Width="26" Height="26" Click="OnPreviousPageClick"
                 IsEnabled="{Binding CanPreviousPdfPage}" ToolTip.Tip="{loc:Tr 上一页}">
-          <Path Data="{StaticResource IconChevronLeft}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{StaticResource IconChevronLeft}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <TextBlock Grid.Column="1" Text="{Binding PdfPageText}" Classes="caption"
                    VerticalAlignment="Center" MinWidth="54" TextAlignment="Center" />
         <Button Grid.Column="2" Classes="tool" Width="26" Height="26" Click="OnNextPageClick"
                 IsEnabled="{Binding CanNextPdfPage}" ToolTip.Tip="{loc:Tr 下一页}">
-          <Path Data="{StaticResource IconChevronRight}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{StaticResource IconChevronRight}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <TextBlock Grid.Column="3" Text="{loc:Tr 可与页面缩放配合查看}" Classes="tiny"
                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <Button Grid.Column="4" Classes="tool" Width="26" Height="26" Click="OnZoomOutClick"
                 ToolTip.Tip="{loc:Tr 缩小}">
-          <Path Data="{StaticResource IconMinus}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{StaticResource IconMinus}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <TextBlock Grid.Column="5" Text="{Binding PdfZoom}" Classes="caption"
                    VerticalAlignment="Center" MinWidth="34" TextAlignment="Center" />
         <Button Grid.Column="6" Classes="tool" Width="26" Height="26" Click="OnZoomInClick"
                 ToolTip.Tip="{loc:Tr 放大}">
-          <Path Data="{StaticResource IconPlus}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{StaticResource IconPlus}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
       </Grid>

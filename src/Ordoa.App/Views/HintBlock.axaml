@@ -12,7 +12,7 @@
                FontSize="10.5"
                Foreground="{DynamicResource TextTertiaryBrush}"
                TextWrapping="Wrap" />
-    <Path x:Name="InfoIcon" Data="{StaticResource IconInfo}" Width="13" Height="13" Stretch="Uniform"
+    <Path x:Name="InfoIcon" Data="{StaticResource IconInfo}" Width="15" Height="15" Stretch="Uniform"
           Fill="{DynamicResource TextTertiaryBrush}"
           IsVisible="{Binding IsCollapsed, ElementName=Root}"
           HorizontalAlignment="Left" VerticalAlignment="Center"

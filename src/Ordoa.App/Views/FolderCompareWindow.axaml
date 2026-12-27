@@ -89,13 +89,13 @@
                 <Button Classes="tool" Width="24" Height="24"
                         IsEnabled="{Binding CanCopyLeft}" Click="OnRowCopyLeftClick"
                         ToolTip.Tip="{loc:Tr 复制到左侧}">
-                  <Path Data="{StaticResource IconBack}" Width="12" Height="12" Stretch="Uniform"
+                  <Path Data="{StaticResource IconBack}" Width="14" Height="14" Stretch="Uniform"
                         Fill="{DynamicResource TextSecondaryBrush}" />
                 </Button>
                 <Button Classes="tool" Width="24" Height="24"
                         IsEnabled="{Binding CanCopyRight}" Click="OnRowCopyRightClick"
                         ToolTip.Tip="{loc:Tr 复制到右侧}">
-                  <Path Data="{StaticResource IconForward}" Width="12" Height="12" Stretch="Uniform"
+                  <Path Data="{StaticResource IconForward}" Width="14" Height="14" Stretch="Uniform"
                         Fill="{DynamicResource TextSecondaryBrush}" />
                 </Button>
               </StackPanel>

@@ -204,7 +204,7 @@
           <Border Grid.Column="0" Width="76" IsVisible="{Binding ReserveMacOSTrafficLightsInTitleBar}" />
           <Button Grid.Column="1" Classes="tool" Command="{Binding ToggleSidebarCommand}" ToolTip.Tip="{loc:Tr 显示/隐藏侧栏 (F9)}"
                   VerticalAlignment="Center" Width="28" Height="28">
-            <Path Data="{StaticResource IconPanel}" Width="15" Height="15" Stretch="Uniform"
+            <Path Data="{StaticResource IconPanel}" Width="16" Height="16" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
 
@@ -228,20 +228,20 @@
                           PointerCaptureLost="OnTabPointerCaptureLost"
                           ToolTip.Tip="{Binding Tooltip}">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
-                      <Path Classes="tabicon" Data="{Binding Icon}" Width="14" Height="14" Stretch="Uniform"
+                      <Path Classes="tabicon" Data="{Binding Icon}" Width="16" Height="16" Stretch="Uniform"
                             VerticalAlignment="Center" />
-                      <Path Grid.Column="1" Data="{StaticResource IconStar}" Width="9" Height="9"
+                      <Path Grid.Column="1" Data="{StaticResource IconStar}" Width="11" Height="11"
                             Stretch="Uniform" Fill="{DynamicResource AccentBrush}"
                             VerticalAlignment="Center" Margin="4,0,0,0"
                             IsVisible="{Binding IsPinned}" />
                       <TextBlock Grid.Column="2" Text="{Binding Title}" Classes="tabtitle" />
-                      <Path Grid.Column="3" Data="{StaticResource IconSplit}" Width="10" Height="10"
+                      <Path Grid.Column="3" Data="{StaticResource IconSplit}" Width="12" Height="12"
                             Stretch="Uniform" Fill="{DynamicResource TextTertiaryBrush}"
                             VerticalAlignment="Center" Margin="0,0,3,0"
                             IsVisible="{Binding IsSplit}" />
                       <Button Grid.Column="4" Classes="tabclose" Click="OnTabCloseClick"
                               ToolTip.Tip="{loc:Tr 关闭标签页}">
-                        <Path Data="{StaticResource IconClose}" Width="9" Height="9" Stretch="Uniform"
+                        <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
                               Fill="{DynamicResource TextSecondaryBrush}" />
                       </Button>
                     </Grid>
@@ -253,20 +253,20 @@
 
           <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Spacing="1">
             <Button Classes="tabadd" Command="{Binding NewTabCommand}" ToolTip.Tip="{loc:Tr 新建标签页 (Ctrl+T)}">
-              <Path Data="{StaticResource IconPlus}" Width="15" Height="15" Stretch="Uniform"
+              <Path Data="{StaticResource IconPlus}" Width="16" Height="16" Stretch="Uniform"
                     Fill="{DynamicResource TextSecondaryBrush}" />
             </Button>
 
             <Button Classes="tool" Command="{Binding TogglePreviewPanelCommand}"
                     ToolTip.Tip="{loc:Tr 预览面板 (F3)}" Width="28" Height="28">
-              <Path Data="{StaticResource IconEye}" Width="15" Height="15" Stretch="Uniform"
+              <Path Data="{StaticResource IconEye}" Width="16" Height="16" Stretch="Uniform"
                     VerticalAlignment="Center" Fill="{DynamicResource TextSecondaryBrush}" />
             </Button>
 
             <Panel Margin="3,0,0,0">
               <Button Classes="tool" Command="{Binding ToggleTransferPanelCommand}" ToolTip.Tip="{loc:Tr 传输队列}"
                       Width="28" Height="28">
-                <Path Data="{StaticResource IconSync}" Width="15" Height="15" Stretch="Uniform"
+                <Path Data="{StaticResource IconSync}" Width="16" Height="16" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
               <Border Background="{DynamicResource AccentBrush}" CornerRadius="6"
@@ -280,7 +280,7 @@
 
             <Button Classes="tool" IsVisible="{Binding HasToolbarCommands}"
                     ToolTip.Tip="{loc:Tr 固定的自定义动作}" Width="28" Height="28">
-              <Path Data="{StaticResource IconStar}" Width="15" Height="15" Stretch="Uniform"
+              <Path Data="{StaticResource IconStar}" Width="16" Height="16" Stretch="Uniform"
                     Fill="{DynamicResource TextSecondaryBrush}" />
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedRight">
@@ -300,12 +300,12 @@
 
             <Button Classes="tool" Command="{Binding ShowCommandPaletteCommand}"
                     ToolTip.Tip="{loc:Tr 命令面板 (Ctrl+Shift+P)}" Width="28" Height="28">
-              <Path Data="{StaticResource IconCommand}" Width="15" Height="15" Stretch="Uniform"
+              <Path Data="{StaticResource IconCommand}" Width="16" Height="16" Stretch="Uniform"
                     Fill="{DynamicResource TextSecondaryBrush}" />
             </Button>
 
             <Button Classes="tool" ToolTip.Tip="{loc:Tr 更多}" Width="28" Height="28">
-              <Path Data="{StaticResource IconDots}" Width="15" Height="15" Stretch="Uniform"
+              <Path Data="{StaticResource IconDots}" Width="16" Height="16" Stretch="Uniform"
                     Fill="{DynamicResource TextSecondaryBrush}" />
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -412,7 +412,7 @@
         <DataTemplate x:DataType="vm:ToastViewModel">
           <Border Classes="toast" Classes.error="{Binding IsError}" Classes.success="{Binding IsSuccess}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="9">
-              <Path Data="{Binding Icon}" Width="17" Height="17" Stretch="Uniform" VerticalAlignment="Top"
+              <Path Data="{Binding Icon}" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Top"
                     Fill="{DynamicResource TextSecondaryBrush}" Margin="0,1,0,0" />
               <StackPanel Grid.Column="1" Spacing="2">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12" />
@@ -421,7 +421,7 @@
               </StackPanel>
               <Button Grid.Column="2" Classes="tool" Width="20" Height="20" VerticalAlignment="Top"
                       Click="OnDismissToastClick" ToolTip.Tip="{loc:Tr 关闭}">
-                <Path Data="{StaticResource IconClose}" Width="9" Height="9" Stretch="Uniform"
+                <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
                       Fill="{DynamicResource TextTertiaryBrush}" />
               </Button>
             </Grid>
@@ -442,7 +442,7 @@
           <Border Grid.Row="0" Padding="16,12,16,11" BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-              <Path Data="{Binding Preview.Icon}" Width="22" Height="22" Stretch="Uniform"
+              <Path Data="{Binding Preview.Icon}" Width="24" Height="24" Stretch="Uniform"
                     Fill="{Binding Preview.IconBrush}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Spacing="2">
                 <TextBlock Text="{Binding Preview.Title}" FontSize="15" FontWeight="SemiBold"
@@ -453,30 +453,30 @@
               <Button Grid.Column="2" Classes="tool" Classes.toggled="{Binding Preview.WordWrap}"
                       Width="28" Height="28" Command="{Binding Preview.ToggleWordWrapCommand}"
                       IsVisible="{Binding Preview.CanWrap}" ToolTip.Tip="{loc:Tr 自动换行}">
-                <Path Data="{StaticResource IconWrap}" Width="14" Height="14" Stretch="Uniform"
+                <Path Data="{StaticResource IconWrap}" Width="16" Height="16" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
               <Button Grid.Column="3" Classes="tool" Classes.toggled="{Binding Preview.ShowLineNumbers}"
                       Width="28" Height="28" Command="{Binding Preview.ToggleLineNumbersCommand}"
                       IsVisible="{Binding Preview.CanWrap}" ToolTip.Tip="{loc:Tr 显示行号}">
-                <Path Data="{StaticResource IconLineNumbers}" Width="14" Height="14" Stretch="Uniform"
+                <Path Data="{StaticResource IconLineNumbers}" Width="16" Height="16" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
               <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding Preview.IsAutoFormatActive}"
                       Width="28" Height="28" Command="{Binding Preview.ToggleAutoFormatCommand}"
                       IsVisible="{Binding Preview.CanWrap}" IsEnabled="{Binding Preview.CanAutoFormat}"
                       ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding Preview.AutoFormatTooltip}">
-                <Path Data="{StaticResource IconFormat}" Width="14" Height="14" Stretch="Uniform"
+                <Path Data="{StaticResource IconFormat}" Width="16" Height="16" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
               <Button Grid.Column="5" Classes="tool" Width="28" Height="28"
                       Click="OnPreviewOpenClick" ToolTip.Tip="{loc:Tr 打开}">
-                <Path Data="{StaticResource IconOpenExternal}" Width="14" Height="14" Stretch="Uniform"
+                <Path Data="{StaticResource IconOpenExternal}" Width="16" Height="16" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
               <Button Grid.Column="6" Classes="tool" Width="28" Height="28"
                       Click="OnPreviewCloseClick" ToolTip.Tip="{loc:Tr 关闭预览}">
-                <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
+                <Path Data="{StaticResource IconClose}" Width="13" Height="13" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
             </Grid>
@@ -534,7 +534,7 @@
               BorderThickness="1" CornerRadius="12" ClipToBounds="True" Padding="10">
         <Grid RowDefinitions="Auto,*,Auto">
           <Grid ColumnDefinitions="Auto,*" Margin="2,0,2,4">
-            <Path Data="{StaticResource IconSearch}" Width="16" Height="16" Stretch="Uniform"
+            <Path Data="{StaticResource IconSearch}" Width="18" Height="18" Stretch="Uniform"
                   Fill="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="8,0,8,0" />
             <TextBox x:Name="PaletteSearch" Grid.Column="1" Text="{Binding PaletteQuery, Mode=TwoWay}"
                      PlaceholderText="{loc:Tr 输入命令或搜索操作…}" BorderThickness="0" Background="Transparent"
@@ -549,7 +549,7 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:PaletteCommand">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="8,7">
-                  <Path Data="{Binding Icon}" Width="16" Height="16" Stretch="Uniform"
+                  <Path Data="{Binding Icon}" Width="18" Height="18" Stretch="Uniform"
                         Fill="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                   <StackPanel Grid.Column="1" Spacing="1">
                     <TextBlock Text="{Binding Title}" FontSize="12.5" />

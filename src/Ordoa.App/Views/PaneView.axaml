@@ -176,7 +176,7 @@
                             ToolTip.Tip="{Binding Query}" Click="OnHistorySearchClick" />
                     <Button Grid.Column="1" Classes="tool" Width="20" Height="20" Padding="0"
                             ToolTip.Tip="{loc:Tr 删除}" Tag="{Binding}" Click="OnDeleteSavedSearchClick">
-                      <Path Data="{StaticResource IconClose}" Width="9" Height="9" Stretch="Uniform"
+                      <Path Data="{StaticResource IconClose}" Width="12" Height="12" Stretch="Uniform"
                             Fill="{DynamicResource TextTertiaryBrush}" />
                     </Button>
                   </Grid>
@@ -198,22 +198,22 @@
       <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="2">
         <Button Classes="tool" Command="{Binding GoBackCommand}" IsEnabled="{Binding CanGoBack}"
                 ToolTip.Tip="{loc:Tr 后退 (Alt+←)}">
-          <Path Data="{StaticResource IconBack}" Width="15" Height="15" Stretch="Uniform"
+          <Path Data="{StaticResource IconBack}" Width="16" Height="16" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <Button Grid.Column="1" Classes="tool" Command="{Binding GoForwardCommand}"
                 IsEnabled="{Binding CanGoForward}" ToolTip.Tip="{loc:Tr 前进 (Alt+→)}">
-          <Path Data="{StaticResource IconForward}" Width="15" Height="15" Stretch="Uniform"
+          <Path Data="{StaticResource IconForward}" Width="16" Height="16" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <Button Grid.Column="2" Classes="tool" Command="{Binding GoUpCommand}" IsEnabled="{Binding CanGoUp}"
                 ToolTip.Tip="{loc:Tr 上一级 (Alt+↑)}">
-          <Path Data="{StaticResource IconUp}" Width="15" Height="15" Stretch="Uniform"
+          <Path Data="{StaticResource IconUp}" Width="16" Height="16" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <Button Grid.Column="3" Classes="tool" Command="{Binding RefreshCommand}"
                 ToolTip.Tip="{loc:Tr 刷新 (F5)}">
-          <Path Data="{StaticResource IconRefresh}" Width="15" Height="15" Stretch="Uniform"
+          <Path Data="{StaticResource IconRefresh}" Width="16" Height="16" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
 
@@ -236,7 +236,7 @@
                         <TextBlock Text="{Binding Label}" FontSize="12" MaxWidth="180"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </Button>
-                      <Path Data="{StaticResource IconChevronRight}" Width="10" Height="10" Stretch="Uniform"
+                      <Path Data="{StaticResource IconChevronRight}" Width="12" Height="12" Stretch="Uniform"
                             Fill="{DynamicResource TextTertiaryBrush}" Margin="0,0,0,0"
                             IsVisible="{Binding IsLast, Converter={StaticResource InverseBoolConverter}}" />
                     </StackPanel>
@@ -264,7 +264,7 @@
         <Button Grid.Column="4" Classes="tool" Width="24" Height="24" Margin="0,0,2,0"
                 IsVisible="{Binding !IsNarrow}" HorizontalAlignment="Right" VerticalAlignment="Center"
                 Click="OnEditPathClick" ToolTip.Tip="{loc:Tr 编辑路径 (Ctrl+L)}">
-          <Path Data="{StaticResource IconRename}" Width="12" Height="12" Stretch="Uniform"
+          <Path Data="{StaticResource IconRename}" Width="14" Height="14" Stretch="Uniform"
                 Fill="{DynamicResource TextTertiaryBrush}" />
         </Button>
 
@@ -274,33 +274,33 @@
                    automation:AutomationProperties.HelpText="{loc:Tr 输入以过滤；按 Enter 进行深度搜索}"
                    Padding="26,4,26,4" MinHeight="28" KeyDown="OnSearchKeyDown"
                    PlaceholderText="{loc:Tr 搜索}" ToolTip.Tip="{loc:Tr 输入以过滤；按 Enter 进行深度搜索}" />
-          <Path Data="{StaticResource IconSearch}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{StaticResource IconSearch}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Left"
                 VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False" />
           <Button Classes="tool" Width="20" Height="20" Padding="0" HorizontalAlignment="Right"
                   VerticalAlignment="Center" Margin="0,0,2,0"
                   Flyout="{StaticResource SearchFlyout}"
                   ToolTip.Tip="{loc:Tr 搜索语法、历史与保存的搜索}">
-            <Path Data="{StaticResource IconChevronDown}" Width="10" Height="10" Stretch="Uniform"
+            <Path Data="{StaticResource IconChevronDown}" Width="12" Height="12" Stretch="Uniform"
                   Fill="{DynamicResource TextTertiaryBrush}" />
           </Button>
         </Grid>
 
         <Button Grid.Column="6" Classes="tool" Command="{Binding ToggleViewCommand}"
                 IsVisible="{Binding !IsNarrow}" ToolTip.Tip="{Binding ViewTooltip}">
-          <Path Data="{Binding ViewIcon}" Width="15" Height="15" Stretch="Uniform"
+          <Path Data="{Binding ViewIcon}" Width="16" Height="16" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
 
         <Button Grid.Column="7" Classes="tool" IsVisible="{Binding !IsNarrow}"
                 Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleSplitCommand}"
                 ToolTip.Tip="{loc:Tr 分屏 (Ctrl+\)}">
-          <Path Data="{StaticResource IconSplit}" Width="15" Height="15" Stretch="Uniform"
+          <Path Data="{StaticResource IconSplit}" Width="16" Height="16" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
 
         <Button Grid.Column="8" Classes="tool" ToolTip.Tip="{loc:Tr 更多操作}">
-          <Path Data="{StaticResource IconDots}" Width="15" Height="15" Stretch="Uniform"
+          <Path Data="{StaticResource IconDots}" Width="16" Height="16" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
           <Button.Flyout>
             <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -368,7 +368,7 @@
     <Border Grid.Row="1" Background="{DynamicResource WarningSoftBrush}" Padding="10,5"
             IsVisible="{Binding IsTrash}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-        <Path Data="{StaticResource IconTrash}" Width="14" Height="14" Stretch="Uniform"
+        <Path Data="{StaticResource IconTrash}" Width="15" Height="15" Stretch="Uniform"
               Fill="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="{loc:Tr 回收站中的项目可以恢复；清空后无法撤销。}"
                    Classes="caption" VerticalAlignment="Center" />
@@ -383,7 +383,7 @@
     <Border Grid.Row="1" Background="{DynamicResource AccentSoftBrush}" Padding="10,5"
             IsVisible="{Binding IsSearchActive}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
-        <Path Data="{StaticResource IconSearch}" Width="13" Height="13" Stretch="Uniform"
+        <Path Data="{StaticResource IconSearch}" Width="15" Height="15" Stretch="Uniform"
               Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="{Binding SearchStatus}" FontSize="11.5" />
@@ -398,7 +398,7 @@
                    MaxWidth="240" TextTrimming="CharacterEllipsis" />
         <Button Grid.Column="4" Classes="tool" Width="22" Height="22" Click="OnExitSearchClick"
                 ToolTip.Tip="{loc:Tr 退出搜索}">
-          <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform"
+          <Path Data="{StaticResource IconClose}" Width="12" Height="12" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
       </Grid>
@@ -415,7 +415,7 @@
               <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 名称}" Classes="columnvalue" />
-                  <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
+                  <Path Data="{StaticResource IconArrowDown}" Width="12" Height="12" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Name}" />
@@ -433,7 +433,7 @@
               <Grid>
                 <Grid ColumnDefinitions="*,15">
                   <TextBlock Text="{loc:Tr 大小}" Classes="columnvalue" HorizontalAlignment="Right" />
-                  <Path Grid.Column="1" Data="{StaticResource IconArrowDown}" Width="9" Height="9"
+                  <Path Grid.Column="1" Data="{StaticResource IconArrowDown}" Width="12" Height="12"
                         Stretch="Uniform" Fill="{DynamicResource AccentBrush}"
                         HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0"
                         RenderTransformOrigin="50%,50%"
@@ -453,7 +453,7 @@
               <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 修改时间}" Classes="columnvalue" />
-                  <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
+                  <Path Data="{StaticResource IconArrowDown}" Width="12" Height="12" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Modified}" />
@@ -471,7 +471,7 @@
               <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 类型}" Classes="columnvalue" />
-                  <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
+                  <Path Data="{StaticResource IconArrowDown}" Width="12" Height="12" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Type}" />
@@ -501,7 +501,7 @@
               <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 权限}" Classes="columnvalue" />
-                  <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
+                  <Path Data="{StaticResource IconArrowDown}" Width="12" Height="12" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Permissions}" />
@@ -519,7 +519,7 @@
               <Grid>
                 <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 所有者}" Classes="columnvalue" />
-                  <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
+                  <Path Data="{StaticResource IconArrowDown}" Width="12" Height="12" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Owner}" />
@@ -538,7 +538,7 @@
             <Button Classes="header" Tag="Name" Click="OnSortHeaderClick">
               <StackPanel Orientation="Horizontal" Spacing="3">
                 <TextBlock Text="{loc:Tr 名称}" Classes="columnvalue" />
-                <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
+                <Path Data="{StaticResource IconArrowDown}" Width="12" Height="12" Stretch="Uniform"
                       Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                       RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                       IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Name}" />
@@ -550,7 +550,7 @@
                 <TextBlock Text="{loc:Tr 大小}" Classes="columnvalue" HorizontalAlignment="Right" />
                 <!-- Reserve the right margin as the sort-arrow slot so the
                      right-aligned label never shifts when sorting by size. -->
-                <Path Grid.Column="1" Data="{StaticResource IconArrowDown}" Width="9" Height="9"
+                <Path Grid.Column="1" Data="{StaticResource IconArrowDown}" Width="12" Height="12"
                       Stretch="Uniform" Fill="{DynamicResource AccentBrush}"
                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"
                       RenderTransformOrigin="50%,50%"
@@ -590,21 +590,21 @@
                       <Button Classes="tool" Width="14" Height="14" Padding="0" Margin="0,0,1,0"
                               IsVisible="{Binding ShowTreeExpander}" Click="OnTreeExpanderClick"
                               ToolTip.Tip="{loc:Tr 展开或收起文件夹}">
-                        <Panel Width="9" Height="9">
-                          <Path Data="{StaticResource IconChevronRight}" Width="9" Height="9" Stretch="Uniform"
+                        <Panel Width="12" Height="12">
+                          <Path Data="{StaticResource IconChevronRight}" Width="12" Height="12" Stretch="Uniform"
                                 Fill="{DynamicResource TextSecondaryBrush}"
                                 IsVisible="{Binding !IsTreeExpanded}" />
-                          <Path Data="{StaticResource IconChevronDown}" Width="9" Height="9" Stretch="Uniform"
+                          <Path Data="{StaticResource IconChevronDown}" Width="12" Height="12" Stretch="Uniform"
                                 Fill="{DynamicResource TextSecondaryBrush}"
                                 IsVisible="{Binding IsTreeExpanded}" />
                         </Panel>
                       </Button>
                       <Panel Grid.Column="1" Width="22" Height="22" VerticalAlignment="Center">
-                        <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="17" Height="17"
+                        <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="20" Height="20"
                               Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
                         <Image Source="{Binding Thumbnail}" Width="20" Height="20" Stretch="UniformToFill"
                                IsVisible="{Binding HasThumbnail}" HorizontalAlignment="Left" />
-                        <Path Data="{StaticResource IconLink}" Width="8" Height="8" Stretch="Uniform"
+                        <Path Data="{StaticResource IconLink}" Width="10" Height="10" Stretch="Uniform"
                               Fill="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Right"
                               VerticalAlignment="Bottom" IsVisible="{Binding IsSymlink}" />
                         <Border Width="7" Height="7" CornerRadius="4" Background="{Binding TagBrush}"
@@ -652,21 +652,21 @@
                       <Button Classes="tool" Width="14" Height="14" Padding="0" Margin="0,0,1,0"
                               IsVisible="{Binding ShowTreeExpander}" Click="OnTreeExpanderClick"
                               ToolTip.Tip="{loc:Tr 展开或收起文件夹}">
-                        <Panel Width="9" Height="9">
-                          <Path Data="{StaticResource IconChevronRight}" Width="9" Height="9" Stretch="Uniform"
+                        <Panel Width="12" Height="12">
+                          <Path Data="{StaticResource IconChevronRight}" Width="12" Height="12" Stretch="Uniform"
                                 Fill="{DynamicResource TextSecondaryBrush}"
                                 IsVisible="{Binding !IsTreeExpanded}" />
-                          <Path Data="{StaticResource IconChevronDown}" Width="9" Height="9" Stretch="Uniform"
+                          <Path Data="{StaticResource IconChevronDown}" Width="12" Height="12" Stretch="Uniform"
                                 Fill="{DynamicResource TextSecondaryBrush}"
                                 IsVisible="{Binding IsTreeExpanded}" />
                         </Panel>
                       </Button>
                       <Panel Grid.Column="1" Width="22" Height="22" VerticalAlignment="Center">
-                        <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="17" Height="17"
+                        <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="20" Height="20"
                               Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
                         <Image Source="{Binding Thumbnail}" Width="20" Height="20" Stretch="UniformToFill"
                                IsVisible="{Binding HasThumbnail}" HorizontalAlignment="Left" />
-                        <Path Data="{StaticResource IconLink}" Width="8" Height="8" Stretch="Uniform"
+                        <Path Data="{StaticResource IconLink}" Width="10" Height="10" Stretch="Uniform"
                               Fill="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Right"
                               VerticalAlignment="Bottom" IsVisible="{Binding IsSymlink}" />
                         <Border Width="7" Height="7" CornerRadius="4" Background="{Binding TagBrush}"
@@ -776,7 +776,7 @@
                         <DataTemplate x:DataType="vm:FileItemViewModel">
                           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7" Margin="2,0">
                             <Panel Width="20" Height="20" VerticalAlignment="Center">
-                              <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="15" Height="15"
+                              <Path Data="{Binding Icon}" Fill="{Binding IconBrush}" Width="18" Height="18"
                                     Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center" />
                               <Border Width="6" Height="6" CornerRadius="3" Background="{Binding TagBrush}"
                                       IsVisible="{Binding HasTagColor}" HorizontalAlignment="Right"
@@ -820,7 +820,7 @@
       <!-- Error -->
       <Border Background="{DynamicResource SurfaceBrush}" IsVisible="{Binding HasError}">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="340">
-          <Path Data="{StaticResource IconWarning}" Width="30" Height="30" Stretch="Uniform"
+          <Path Data="{StaticResource IconWarning}" Width="32" Height="32" Stretch="Uniform"
                 Fill="{DynamicResource WarningBrush}" HorizontalAlignment="Center" />
           <TextBlock Text="{Binding ErrorMessage}" TextAlignment="Center" TextWrapping="Wrap" />
           <TextBlock IsVisible="{Binding ShowTrashPermissionHelp}"
@@ -843,7 +843,7 @@
       <!-- Empty -->
       <Border Background="Transparent" IsVisible="{Binding IsEmpty}" IsHitTestVisible="False">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="9">
-          <Path Data="{StaticResource IconFolderOpen}" Width="42" Height="42" Stretch="Uniform"
+          <Path Data="{StaticResource IconFolderOpen}" Width="44" Height="44" Stretch="Uniform"
                 Fill="{DynamicResource BorderStrongBrush}" HorizontalAlignment="Center" />
           <TextBlock Text="{Binding EmptyHint}" Classes="muted" HorizontalAlignment="Center" />
           <TextBlock Text="{loc:Tr 将文件拖到这里即可移动或复制}" Classes="tiny" HorizontalAlignment="Center" />
@@ -856,10 +856,10 @@
               BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="4"
               Margin="4">
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
-          <Path Data="{StaticResource IconNoOperation}" Width="28" Height="28" Stretch="Uniform"
+          <Path Data="{StaticResource IconNoOperation}" Width="32" Height="32" Stretch="Uniform"
                 Fill="{DynamicResource WarningBrush}" HorizontalAlignment="Center"
                 IsVisible="{Binding DropIsNoOp}" />
-          <Path Data="{StaticResource IconDownload}" Width="28" Height="28" Stretch="Uniform"
+          <Path Data="{StaticResource IconDownload}" Width="32" Height="32" Stretch="Uniform"
                 Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center"
                 IsVisible="{Binding !DropIsNoOp}" />
           <TextBlock Text="{Binding DropHint}" HorizontalAlignment="Center" FontWeight="SemiBold" />

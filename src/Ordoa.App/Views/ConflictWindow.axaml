@@ -29,7 +29,7 @@
   <Border Padding="22,20,22,18">
     <StackPanel Spacing="14">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-        <Path Data="{StaticResource IconWarning}" Width="24" Height="24" Stretch="Uniform"
+        <Path Data="{StaticResource IconWarning}" Width="26" Height="26" Stretch="Uniform"
               Fill="{DynamicResource WarningBrush}" VerticalAlignment="Top" Margin="0,1,0,0" />
         <StackPanel Grid.Column="1" Spacing="3">
           <TextBlock Text="{loc:Tr 目标位置已存在同名项目}" Classes="h2" />
@@ -48,7 +48,7 @@
                        ToolTip.Tip="{Binding SourcePath}" />
           </StackPanel>
         </Border>
-        <Path Grid.Column="1" Data="{StaticResource IconForward}" Width="16" Height="16" Stretch="Uniform"
+        <Path Grid.Column="1" Data="{StaticResource IconForward}" Width="18" Height="18" Stretch="Uniform"
               Fill="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
         <Border Grid.Column="2" Classes="conflictcard">
           <StackPanel Spacing="4">
