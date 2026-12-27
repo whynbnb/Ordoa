@@ -105,7 +105,7 @@ public sealed class SearchService
         {
             await using var stream = await fileSystem.OpenReadAsync(entry.Path, cancellationToken)
                 .ConfigureAwait(false);
-            using var buffer = new MemoryStream();
+            using var buffer = new MemoryStream((int)Math.Min(Math.Max(entry.Size, 0), maxBytes));
             var chunk = new byte[64 * 1024];
             var remaining = maxBytes;
             while (remaining > 0)

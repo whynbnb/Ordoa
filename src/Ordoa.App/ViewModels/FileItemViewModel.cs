@@ -15,11 +15,14 @@ public sealed partial class FileItemViewModel : ObservableObject
     private FileEntry _entry;
     private FileVisual _visual;
     private readonly bool _isLocal;
+    private readonly ThumbnailService? _thumbnails;
 
-    public FileItemViewModel(FileEntry entry, string? displayLocation = null, bool isLocal = true)
+    public FileItemViewModel(FileEntry entry, string? displayLocation = null, bool isLocal = true,
+        ThumbnailService? thumbnails = null)
     {
         _entry = entry;
         _isLocal = isLocal;
+        _thumbnails = thumbnails;
         IsApplicationBundle = MacAppBundles.IsApplication(entry, isLocal);
         _visual = FileIconCatalog.For(entry, IsApplicationBundle);
         DisplayLocation = displayLocation ?? entry.Path;
@@ -66,6 +69,8 @@ public sealed partial class FileItemViewModel : ObservableObject
         _entry = entry;
         IsApplicationBundle = isApplicationBundle;
         _visual = FileIconCatalog.For(entry, IsApplicationBundle);
+        if (_thumbnail is not null)
+            Thumbnail = null;
 
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Path));
@@ -239,9 +244,23 @@ public sealed partial class FileItemViewModel : ObservableObject
         }
     }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasThumbnail))]
     private Bitmap? _thumbnail;
+
+    public Bitmap? Thumbnail
+    {
+        get => _thumbnail;
+        set
+        {
+            var previous = _thumbnail;
+            if (ReferenceEquals(previous, value))
+                return;
+            _thumbnail = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasThumbnail));
+            if (previous is not null)
+                _thumbnails?.Release(previous);
+        }
+    }
 
     [ObservableProperty]
     private bool _thumbnailRequested;

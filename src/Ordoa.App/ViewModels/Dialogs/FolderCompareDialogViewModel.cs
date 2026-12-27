@@ -438,5 +438,7 @@ public sealed partial class FolderCompareDialogViewModel : ObservableObject, IDi
     {
         try { _cts?.Cancel(); } catch { /* ignore */ }
         _cts?.Dispose();
+        _allRows.Clear();
+        Rows.Clear();
     }
 }

@@ -102,6 +102,25 @@ public static class FileCompareService
         CancellationToken cancellationToken)
     {
         await using var stream = await fileSystem.OpenReadAsync(entry.Path, cancellationToken).ConfigureAwait(false);
+        if (stream.CanSeek)
+        {
+            var available = Math.Max(0, stream.Length - stream.Position);
+            var count = (int)Math.Min(limit + 1, available);
+            if (count <= 0)
+                return [];
+            var exact = new byte[count];
+            var total = 0;
+            while (total < count)
+            {
+                var read = await stream.ReadAsync(exact.AsMemory(total, count - total), cancellationToken)
+                    .ConfigureAwait(false);
+                if (read <= 0)
+                    break;
+                total += read;
+            }
+            return total == count ? exact : exact[..total];
+        }
+
         using var memory = new MemoryStream();
         var buffer = new byte[128 * 1024];
         while (memory.Length <= limit)

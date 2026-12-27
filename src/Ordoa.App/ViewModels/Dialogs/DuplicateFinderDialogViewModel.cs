@@ -458,5 +458,7 @@ public sealed partial class DuplicateFinderDialogViewModel : ObservableObject, I
         _scanCts = null;
         _deleteCts?.Dispose();
         _deleteCts = null;
+        _result = null;
+        Groups.Clear();
     }
 }

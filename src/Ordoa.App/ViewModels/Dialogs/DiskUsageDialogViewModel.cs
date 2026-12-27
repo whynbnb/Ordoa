@@ -342,6 +342,11 @@ public sealed partial class DiskUsageDialogViewModel : ObservableObject, IDispos
         _scanCts = null;
         _viewCts?.Dispose();
         _viewCts = null;
+        _result = null;
+        _history.Clear();
+        Items.Clear();
+        LargestFiles.Clear();
+        TreemapEntries = [];
     }
 }
 

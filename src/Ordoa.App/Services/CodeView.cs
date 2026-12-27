@@ -175,6 +175,7 @@ internal sealed class CodeTextView : Control
     private readonly double _referenceHeight;
     private readonly double _referenceBaseline;
     private readonly List<VisualLine> _visualLines = [];
+    private readonly Dictionary<(string Text, IBrush Brush), FormattedText> _renderCache = new();
     private CodePreview? _code;
     private CodePreview? _layoutCode;
     private bool _layoutWrap;
@@ -235,6 +236,7 @@ internal sealed class CodeTextView : Control
         _selectionFocus = null;
         _selecting = false;
         _visualLines.Clear();
+        _renderCache.Clear();
         InvalidateMeasure();
         InvalidateVisual();
     }
@@ -265,6 +267,7 @@ internal sealed class CodeTextView : Control
             _scrollViewer.ScrollChanged -= OnScrollChanged;
         _scrollViewer = null;
         _visualLines.Clear();
+        _renderCache.Clear();
         _layoutCode = null;
         base.OnDetachedFromVisualTree(e);
     }
@@ -391,8 +394,7 @@ internal sealed class CodeTextView : Control
                     if (token.Text.Length == 0)
                         continue;
                     var width = MeasureWidth(token.Text);
-                    current.Pieces.Add(new VisualPiece(token.Text, token.Offset, x, width,
-                        CreateFormatted(token.Text, token.Brush)));
+                    current.Pieces.Add(new VisualPiece(token.Text, token.Offset, x, width, token.Brush));
                     x += width;
                     hasContent = true;
                 }
@@ -421,10 +423,8 @@ internal sealed class CodeTextView : Control
                     var width = useEstimate ? EstimateWidth(text) : MeasureWidth(text);
                     if (width <= remaining || (!hasContent && remaining > 0.5 && text.Length == 1))
                     {
-                        var formatted = CreateFormatted(text, token.Brush);
-                        var actualWidth = formatted.WidthIncludingTrailingWhitespace;
-                        current.Pieces.Add(new VisualPiece(text, offset, x, actualWidth, formatted));
-                        x += actualWidth;
+                        current.Pieces.Add(new VisualPiece(text, offset, x, width, token.Brush));
+                        x += width;
                         hasContent = true;
                         break;
                     }
@@ -444,9 +444,8 @@ internal sealed class CodeTextView : Control
                     }
 
                     var part = text[..fit];
-                    var partFormatted = CreateFormatted(part, token.Brush);
-                    var partWidth = partFormatted.WidthIncludingTrailingWhitespace;
-                    current.Pieces.Add(new VisualPiece(part, offset, x, partWidth, partFormatted));
+                    var partWidth = MeasureWidth(part);
+                    current.Pieces.Add(new VisualPiece(part, offset, x, partWidth, token.Brush));
                     x += partWidth;
                     hasContent = true;
                     offset += fit;
@@ -467,15 +466,13 @@ internal sealed class CodeTextView : Control
 
         if (_showLineNumbers)
         {
+            var digitWidth = CharacterWidth('0');
             for (var i = 0; i < _visualLines.Count; i++)
             {
                 var visual = _visualLines[i];
                 if (i > 0 && _visualLines[i - 1].LogicalLine == visual.LogicalLine)
                     continue;
-                var number = code.Lines[visual.LogicalLine].Number.ToString(CultureInfo.InvariantCulture);
-                var formatted = CreateFormatted(number, numberBrush);
-                visual.NumberText = formatted;
-                visual.NumberWidth = formatted.WidthIncludingTrailingWhitespace;
+                visual.NumberWidth = DigitCount(code.Lines[visual.LogicalLine].Number) * digitWidth;
             }
         }
 
@@ -537,16 +534,40 @@ internal sealed class CodeTextView : Control
         return low;
     }
 
+    private static int DigitCount(int value)
+    {
+        var digits = 1;
+        while (value >= 10)
+        {
+            value /= 10;
+            digits++;
+        }
+        return digits;
+    }
+
     private FormattedText CreateFormatted(string text, IBrush brush)
         => new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             _typeface, CodeFontSize, brush);
 
+    private FormattedText GetFormatted(string text, IBrush brush)
+    {
+        var key = (text, brush);
+        if (_renderCache.TryGetValue(key, out var formatted))
+            return formatted;
+        if (_renderCache.Count >= 512)
+            _renderCache.Clear();
+        formatted = CreateFormatted(text, brush);
+        _renderCache[key] = formatted;
+        return formatted;
+    }
+
     public override void Render(DrawingContext context)
     {
-        if (_code is null || _visualLines.Count == 0)
+        if (_code is not { } code || _visualLines.Count == 0)
             return;
 
         var selectionBrush = ThemeService.Brush("SelectionBrush", "#DCEEE9");
+        var numberBrush = ThemeService.Brush("TextTertiaryBrush", "#8B958F");
         var selection = NormalizedSelection();
         var contentStart = PaddingLeft + _gutterWidth;
         var viewTop = -PaddingTop;
@@ -569,16 +590,20 @@ internal sealed class CodeTextView : Control
                 DrawSelection(context, line, y, contentStart, selectionBrush, range);
 
             var baselineY = y + (LineHeight - _referenceHeight) / 2 + _referenceBaseline;
-            if (_showLineNumbers && line.NumberText is { } number)
+            if (_showLineNumbers)
             {
+                var numberText = code.Lines[line.LogicalLine].Number
+                    .ToString(CultureInfo.InvariantCulture);
+                var number = GetFormatted(numberText, numberBrush);
                 var numberX = PaddingLeft + _gutterWidth - NumberGap - line.NumberWidth;
                 context.DrawText(number, new Point(numberX, baselineY - number.Baseline));
             }
 
             foreach (var piece in line.Pieces)
             {
-                context.DrawText(piece.Formatted, new Point(contentStart + piece.X,
-                    baselineY - piece.Formatted.Baseline));
+                var formatted = GetFormatted(piece.Text, piece.Brush);
+                context.DrawText(formatted, new Point(contentStart + piece.X,
+                    baselineY - formatted.Baseline));
             }
         }
     }
@@ -840,13 +865,13 @@ internal sealed class CodeTextView : Control
     private readonly record struct TextPosition(int Line, int Offset);
     private sealed record TokenPiece(int Offset, string Text, IBrush Brush);
 
-    private sealed class VisualPiece(string text, int offset, double x, double width, FormattedText formatted)
+    private sealed class VisualPiece(string text, int offset, double x, double width, IBrush brush)
     {
         public string Text { get; } = text;
         public int Offset { get; } = offset;
         public double X { get; } = x;
         public double Width { get; } = width;
-        public FormattedText Formatted { get; } = formatted;
+        public IBrush Brush { get; } = brush;
     }
 
     private sealed class VisualLine(int logicalLine)
@@ -855,7 +880,6 @@ internal sealed class CodeTextView : Control
         public bool IsFirst { get; set; }
         public double Width { get; set; }
         public List<VisualPiece> Pieces { get; } = [];
-        public FormattedText? NumberText { get; set; }
         public double NumberWidth { get; set; }
     }
 }

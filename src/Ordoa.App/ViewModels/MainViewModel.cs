@@ -1766,7 +1766,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var panes = tab.Panes.ToList();
         var state = SnapshotTab(tab);
         _closedTabs.Add(new ClosedTabState(state, index,
-            panes.Select(pane => pane.FileSystem).ToList(),
+            panes.Select(pane => pane.FileSystem.IsLocal
+                ? pane.FileSystem
+                : _services.FileSystems.Local).ToList(),
             panes.Select(pane => (pane.FileSystem as ArchiveFileSystem)?.Password).ToList()));
         while (_closedTabs.Count > MaxClosedTabs)
             _closedTabs.RemoveAt(0);

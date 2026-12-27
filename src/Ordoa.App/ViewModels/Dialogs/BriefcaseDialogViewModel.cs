@@ -887,5 +887,7 @@ public sealed partial class BriefcaseDialogViewModel : ObservableObject, IDispos
     {
         try { _cts?.Cancel(); } catch { /* ignore */ }
         _cts?.Dispose();
+        _activePlan = null;
+        PlanRows.Clear();
     }
 }

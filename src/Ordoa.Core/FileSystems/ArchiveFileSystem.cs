@@ -242,6 +242,9 @@ public sealed class ArchiveFileSystem : FileSystemBase
             {
                 // Temporary files can be cleaned up on the next launch.
             }
+            _nodes.Clear();
+            _entryNames.Clear();
+            _extracted.Clear();
         }
         return ValueTask.CompletedTask;
     }

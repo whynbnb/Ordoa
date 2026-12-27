@@ -742,6 +742,7 @@ public sealed partial class ChecksumDialogViewModel : ObservableObject, IDisposa
     {
         try { _cts.Cancel(); } catch { /* ignore */ }
         _cts.Dispose();
+        Rows.Clear();
     }
 }
 

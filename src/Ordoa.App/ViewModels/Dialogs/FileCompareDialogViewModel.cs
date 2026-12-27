@@ -114,5 +114,6 @@ public sealed partial class FileCompareDialogViewModel : ObservableObject, IDisp
     {
         try { _cts.Cancel(); } catch { /* ignore */ }
         _cts.Dispose();
+        Rows.Clear();
     }
 }

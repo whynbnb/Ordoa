@@ -191,5 +191,7 @@ public sealed partial class GitStatusDialogViewModel : ObservableObject, IDispos
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
+        Files.Clear();
+        SelectedFile = null;
     }
 }

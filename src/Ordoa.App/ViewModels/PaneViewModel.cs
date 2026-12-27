@@ -779,10 +779,21 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 }
                 else
                 {
-                    var item = new FileItemViewModel(entry, isLocal: FileSystem.IsLocal);
+                    var item = new FileItemViewModel(entry, isLocal: FileSystem.IsLocal,
+                        thumbnails: _services.Thumbnails);
                     ApplyTagItem(item);
                     nextEntries.Add(item);
                 }
+            }
+            if (existingByPath is null)
+            {
+                foreach (var oldItem in _entries)
+                    oldItem.Thumbnail = null;
+            }
+            else
+            {
+                foreach (var stale in existingByPath.Values)
+                    stale.Thumbnail = null;
             }
             _entries.Clear();
             _entries.AddRange(nextEntries);
@@ -839,6 +850,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                     _isReconnecting = false;
                 }
             }
+            foreach (var oldItem in _entries)
+                oldItem.Thumbnail = null;
             _entries.Clear();
             _entriesLocationKey = null;
             PublishVisibleItems([]);
@@ -3159,7 +3172,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
                 var parent = FileSystem.GetParent(entry.Path);
                 var resultItem = new FileItemViewModel(entry, FileSystem.GetDisplayPath(parent),
-                    FileSystem.IsLocal);
+                    FileSystem.IsLocal, _services.Thumbnails);
                 ApplyTagItem(resultItem);
                 _searchResults.Add(resultItem);
                 _visibleItems.Add(resultItem);
@@ -3431,7 +3444,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                     .Select(entry =>
                     {
                         var child = new FileItemViewModel(entry, FileSystem.GetDisplayPath(item.Path),
-                            FileSystem.IsLocal);
+                            FileSystem.IsLocal, _services.Thumbnails);
                         ApplyTagItem(child);
                         return child;
                     })
@@ -3503,7 +3516,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 .Select(child =>
                 {
                     var viewModel = new FileItemViewModel(child, FileSystem.GetDisplayPath(item.Path),
-                        FileSystem.IsLocal);
+                        FileSystem.IsLocal, _services.Thumbnails);
                     ApplyTagItem(viewModel);
                     return viewModel;
                 });
@@ -3858,8 +3871,17 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 processed++;
                 var bitmap = await _services.Thumbnails.GetAsync(FileSystem, item.Entry, GridThumbnailDecodeWidth, cancellationToken)
                     .ConfigureAwait(true);
-                if (bitmap is not null && !cancellationToken.IsCancellationRequested)
+                if (bitmap is null)
+                    continue;
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    _services.Thumbnails.Release(bitmap);
+                    return;
+                }
+                if (item.Thumbnail is null)
                     item.Thumbnail = bitmap;
+                else
+                    _services.Thumbnails.Release(bitmap);
             }
         }
         catch (OperationCanceledException)

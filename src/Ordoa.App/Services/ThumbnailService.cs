@@ -17,6 +17,7 @@ public sealed class ThumbnailService
     private readonly object _sync = new();
     private readonly Dictionary<string, LinkedListNode<CacheEntry>> _cache = new(StringComparer.Ordinal);
     private readonly LinkedList<CacheEntry> _lru = new();
+    private readonly Dictionary<Bitmap, CacheEntry> _live = new(ReferenceEqualityComparer.Instance);
     private long _cachePixels;
     private readonly Func<string?>? _ffmpegPath;
 
@@ -56,6 +57,7 @@ public sealed class ThumbnailService
             {
                 _lru.Remove(node);
                 _lru.AddFirst(node);
+                node.Value.RefCount++;
                 return node.Value.Bitmap;
             }
         }
@@ -69,6 +71,7 @@ public sealed class ThumbnailService
                 {
                     _lru.Remove(node);
                     _lru.AddFirst(node);
+                    node.Value.RefCount++;
                     return node.Value.Bitmap;
                 }
             }
@@ -94,9 +97,15 @@ public sealed class ThumbnailService
             var pixels = (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height;
             lock (_sync)
             {
-                var node = new LinkedListNode<CacheEntry>(new CacheEntry(key, bitmap, pixels));
+                var cacheEntry = new CacheEntry(key, bitmap, pixels)
+                {
+                    RefCount = 1,
+                    InCache = true,
+                };
+                var node = new LinkedListNode<CacheEntry>(cacheEntry);
                 _lru.AddFirst(node);
                 _cache[key] = node;
+                _live[bitmap] = cacheEntry;
                 _cachePixels += pixels;
 
                 while ((_cache.Count > MaxEntries || _cachePixels > MaxCachePixels) &&
@@ -105,8 +114,12 @@ public sealed class ThumbnailService
                     _lru.RemoveLast();
                     _cache.Remove(last.Value.Key);
                     _cachePixels -= last.Value.Pixels;
-                    // Do not dispose here: a visible item may still reference this bitmap.
-                    // The bitmap becomes collectible once its item view model is gone.
+                    last.Value.InCache = false;
+                    if (last.Value.RefCount <= 0)
+                    {
+                        _live.Remove(last.Value.Bitmap);
+                        last.Value.Bitmap.Dispose();
+                    }
                 }
             }
 
@@ -201,17 +214,46 @@ public sealed class ThumbnailService
     private static bool IsVideo(string extension) => extension.ToLowerInvariant() is
         "mp4" or "mkv" or "webm" or "avi" or "mov" or "wmv" or "flv" or "m4v" or "mpg" or "mpeg";
 
+    /// <summary>
+    /// Releases one caller's reference to a thumbnail returned by <see cref="GetAsync"/>.
+    /// Bitmaps are disposed once no view model references them and the LRU has
+    /// evicted them, preventing native Skia bitmap memory from lingering.
+    /// </summary>
+    public void Release(Bitmap bitmap)
+    {
+        lock (_sync)
+        {
+            if (!_live.TryGetValue(bitmap, out var entry))
+                return;
+            if (entry.RefCount > 0)
+                entry.RefCount--;
+            if (entry.RefCount == 0 && !entry.InCache)
+            {
+                _live.Remove(bitmap);
+                bitmap.Dispose();
+            }
+        }
+    }
+
     public void Clear()
     {
         lock (_sync)
         {
-            foreach (var entry in _lru)
+            foreach (var entry in _live.Values)
                 entry.Bitmap.Dispose();
+            _live.Clear();
             _lru.Clear();
             _cache.Clear();
             _cachePixels = 0;
         }
     }
 
-    private sealed record CacheEntry(string Key, Bitmap Bitmap, long Pixels);
+    private sealed class CacheEntry(string key, Bitmap bitmap, long pixels)
+    {
+        public string Key { get; } = key;
+        public Bitmap Bitmap { get; } = bitmap;
+        public long Pixels { get; } = pixels;
+        public int RefCount { get; set; }
+        public bool InCache { get; set; }
+    }
 }
