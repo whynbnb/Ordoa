@@ -59,7 +59,7 @@
  "自动格式化预览（不修改原文件）": "Auto-format preview (does not modify the file)",
  "自动格式化预览（仅视图，不修改原文件）": "Auto-format preview (view only, does not modify the file)",
  "格式化预览：以下内容已自动排版，仅用于查看，不会修改原文件。": "Formatted preview: the content below is auto-formatted for viewing only. The original file is not modified.",
- "默认关闭；开启后仅对 JSON、XML 等支持的代码预览显示格式化排版，原文件不会被修改。": "Off by default. When enabled, supported code previews such as JSON and XML are shown formatted; the original file is never modified.",
+ "默认关闭；开启后仅对 JSON、XML 等支持的代码预览显示格式化排版，原文件不会被修改；大文件会自动跳过。": "Off by default. When enabled, supported code previews such as JSON and XML are shown formatted; the original file is never modified. Large files are skipped automatically.",
  "网络": "Network",
  "系统": "System",
  "位置": "Places",

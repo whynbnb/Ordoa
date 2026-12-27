@@ -219,6 +219,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
     public bool CanWrap => HasCode || HasText;
     public bool CanAutoFormat => _sourceText is not null &&
+        _sourceText.Length <= PreviewFormatter.MaxFormatCharacters &&
         _sourceKind is PreviewKind.Code or PreviewKind.Text &&
         PreviewFormatter.CanFormat(_sourceExtension);
 
@@ -259,7 +260,9 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     private void ApplyPreviewTransform()
     {
         Code = _sourceCode;
-        PlainTextCode = BuildPlainTextCode(_sourceText);
+        PlainTextCode = _sourceKind == PreviewKind.Text
+            ? BuildPlainTextCode(_sourceText)
+            : null;
         IsFormattedPreview = false;
         if (!AutoFormatPreview || _sourceText is null || !CanAutoFormat)
             return;

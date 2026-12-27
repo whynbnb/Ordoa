@@ -169,6 +169,7 @@ internal sealed class CodeTextView : Control
     private const double PaddingRight = 16;
     private const double PaddingBottom = 13;
     private const double NumberGap = 14;
+    private const int MaxPieceCharacters = 2048;
 
     private readonly Typeface _typeface;
     private readonly double _referenceHeight;
@@ -292,6 +293,7 @@ internal sealed class CodeTextView : Control
         var standardBrush = ThemeService.Brush("TextPrimaryBrush", "#1C2320");
         var numberBrush = ThemeService.Brush("TextTertiaryBrush", "#8B958F");
         var measureCache = new Dictionary<string, double>(StringComparer.Ordinal);
+        var charWidths = new Dictionary<char, double>();
 
         double MeasureWidth(string text)
         {
@@ -302,6 +304,40 @@ internal sealed class CodeTextView : Control
             var width = CreateFormatted(text, standardBrush).WidthIncludingTrailingWhitespace;
             measureCache[text] = width;
             return width;
+        }
+
+        double CharacterWidth(char ch)
+        {
+            if (charWidths.TryGetValue(ch, out var width))
+                return width;
+            width = CreateFormatted(ch.ToString(), standardBrush).WidthIncludingTrailingWhitespace;
+            charWidths[ch] = width;
+            return width;
+        }
+
+        double EstimateWidth(string text)
+        {
+            double width = 0;
+            foreach (var ch in text)
+                width += CharacterWidth(ch);
+            return width;
+        }
+
+        int FitCharactersByEstimate(string text, double maxWidth)
+        {
+            double width = 0;
+            var count = 0;
+            foreach (var ch in text)
+            {
+                var next = width + CharacterWidth(ch);
+                if (count > 0 && next > maxWidth)
+                    break;
+                width = next;
+                count++;
+                if (width > maxWidth && count > 1)
+                    break;
+            }
+            return count;
         }
 
         if (_showLineNumbers)
@@ -371,17 +407,21 @@ internal sealed class CodeTextView : Control
                         remaining = codeLimit;
                     }
 
-                    var width = MeasureWidth(text);
+                    var useEstimate = text.Length > 256;
+                    var width = useEstimate ? EstimateWidth(text) : MeasureWidth(text);
                     if (width <= remaining || (!hasContent && remaining > 0.5 && text.Length == 1))
                     {
-                        current.Pieces.Add(new VisualPiece(text, offset, x, width,
-                            CreateFormatted(text, token.Brush)));
-                        x += width;
+                        var formatted = CreateFormatted(text, token.Brush);
+                        var actualWidth = formatted.WidthIncludingTrailingWhitespace;
+                        current.Pieces.Add(new VisualPiece(text, offset, x, actualWidth, formatted));
+                        x += actualWidth;
                         hasContent = true;
                         break;
                     }
 
-                    var fit = FitCharacters(text, Math.Max(1, remaining), MeasureWidth);
+                    var fit = useEstimate
+                        ? FitCharactersByEstimate(text, Math.Max(1, remaining))
+                        : FitCharacters(text, Math.Max(1, remaining), MeasureWidth);
                     if (fit <= 0)
                     {
                         if (hasContent)
@@ -394,9 +434,9 @@ internal sealed class CodeTextView : Control
                     }
 
                     var part = text[..fit];
-                    var partWidth = MeasureWidth(part);
-                    current.Pieces.Add(new VisualPiece(part, offset, x, partWidth,
-                        CreateFormatted(part, token.Brush)));
+                    var partFormatted = CreateFormatted(part, token.Brush);
+                    var partWidth = partFormatted.WidthIncludingTrailingWhitespace;
+                    current.Pieces.Add(new VisualPiece(part, offset, x, partWidth, partFormatted));
                     x += partWidth;
                     hasContent = true;
                     offset += fit;
@@ -442,17 +482,27 @@ internal sealed class CodeTextView : Control
     {
         var tokens = new List<TokenPiece>();
         var offset = 0;
+
+        void AddChunks(int startOffset, string text, IBrush brush)
+        {
+            for (var start = 0; start < text.Length; start += MaxPieceCharacters)
+            {
+                var length = Math.Min(MaxPieceCharacters, text.Length - start);
+                tokens.Add(new TokenPiece(startOffset + start, text.Substring(start, length), brush));
+            }
+        }
+
         foreach (var span in line.Spans)
         {
             if (span.Text.Length == 0)
                 continue;
-            tokens.Add(new TokenPiece(offset, span.Text, CodeBlockBuilder.TokenBrush(span.Kind)));
+            AddChunks(offset, span.Text, CodeBlockBuilder.TokenBrush(span.Kind));
             offset += span.Text.Length;
         }
         if (offset < line.Raw.Length)
-            tokens.Add(new TokenPiece(offset, line.Raw[offset..], standardBrush));
+            AddChunks(offset, line.Raw[offset..], standardBrush);
         if (tokens.Count == 0 && line.Raw.Length > 0)
-            tokens.Add(new TokenPiece(0, line.Raw, standardBrush));
+            AddChunks(0, line.Raw, standardBrush);
         return tokens;
     }
 

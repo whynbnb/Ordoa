@@ -12,6 +12,7 @@ public static class SyntaxHighlighter
 {
     private const int MaxLines = 4000;
     private const int MaxCharacters = 1024 * 1024;
+    private const int MaxHighlightCharacters = 64 * 1024;
 
     private enum Language
     {
@@ -61,6 +62,9 @@ public static class SyntaxHighlighter
 
     public static CodePreview Highlight(string text, string extension)
     {
+        if (text.Length > MaxHighlightCharacters)
+            return HighlightPlain(text, extension);
+
         var language = LanguageOf(extension);
         var lines = new List<CodeLine>();
         var plain = new StringBuilder(Math.Min(text.Length, MaxCharacters));
@@ -83,6 +87,29 @@ public static class SyntaxHighlighter
         }
 
         return new CodePreview(lines, LanguageName(language), truncated, plain.ToString().TrimEnd('\n'));
+    }
+
+    private static CodePreview HighlightPlain(string text, string extension)
+    {
+        var lines = new List<CodeLine>();
+        var plain = new StringBuilder(Math.Min(text.Length, MaxCharacters));
+        var truncated = false;
+        using var reader = new StringReader(text);
+        var number = 1;
+        while (reader.ReadLine() is { } raw)
+        {
+            if (lines.Count >= MaxLines || plain.Length >= MaxCharacters)
+            {
+                truncated = true;
+                break;
+            }
+
+            lines.Add(new CodeLine(number++, raw, [new CodeSpan(raw, CodeTokenKind.Text)]));
+            plain.Append(raw).Append('\n');
+        }
+
+        return new CodePreview(lines, LanguageName(LanguageOf(extension)), truncated,
+            plain.ToString().TrimEnd('\n'));
     }
 
     public static string LanguageName(string extension) => LanguageName(LanguageOf(extension));

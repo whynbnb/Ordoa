@@ -449,7 +449,8 @@ public sealed class PreviewService
 
         if (MimeTypes.IsCode(entry.Extension))
         {
-            var code = SyntaxHighlighter.Highlight(read.Text, entry.Extension);
+            var code = await Task.Run(() => SyntaxHighlighter.Highlight(read.Text, entry.Extension),
+                cancellationToken).ConfigureAwait(true);
             if (code.Truncated)
                 notice = JoinNotice(notice, L10n.T("文件较大，代码高亮仅处理前面部分。"));
             return new PreviewContent(PreviewKind.Code, Code: code, Notice: notice, Details: details);

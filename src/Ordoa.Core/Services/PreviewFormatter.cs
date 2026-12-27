@@ -12,6 +12,9 @@ namespace Ordoa.Core.Services;
 /// </summary>
 public static class PreviewFormatter
 {
+    /// <summary>Preview formatting is skipped for large inputs to avoid UI stalls.</summary>
+    public const int MaxFormatCharacters = 64 * 1024;
+
     public static bool CanFormat(string? extension)
     {
         var ext = Normalize(extension);
@@ -21,7 +24,7 @@ public static class PreviewFormatter
     public static bool TryFormat(string? text, string? extension, out string formatted)
     {
         formatted = string.Empty;
-        if (string.IsNullOrWhiteSpace(text))
+        if (string.IsNullOrWhiteSpace(text) || text.Length > MaxFormatCharacters)
             return false;
 
         var ext = Normalize(extension);

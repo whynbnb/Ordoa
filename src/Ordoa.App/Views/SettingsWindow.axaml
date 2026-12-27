@@ -824,7 +824,7 @@
               <CheckBox Content="{loc:Tr 自动格式化预览（仅视图，不修改原文件）}"
                         IsChecked="{Binding AutoFormatPreview, Mode=TwoWay}" />
               <views:HintBlock Classes="inlineHint" Classes.collapsed="{Binding CollapseHints}"
-                               Text="{loc:Tr 默认关闭；开启后仅对 JSON、XML 等支持的代码预览显示格式化排版，原文件不会被修改。}"
+                               Text="{loc:Tr 默认关闭；开启后仅对 JSON、XML 等支持的代码预览显示格式化排版，原文件不会被修改；大文件会自动跳过。}"
                                IsCollapsed="{Binding CollapseHints}" />
             </StackPanel>
           </StackPanel>
