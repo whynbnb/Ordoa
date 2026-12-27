@@ -58,10 +58,10 @@
             <Path Data="{StaticResource IconLineNumbers}" Width="13" Height="13" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
-          <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding PreviewPanel.AutoFormatPreview}"
+          <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding PreviewPanel.IsAutoFormatActive}"
                   Width="26" Height="26" Command="{Binding PreviewPanel.ToggleAutoFormatCommand}"
-                  IsVisible="{Binding PreviewPanel.CanAutoFormat}"
-                  ToolTip.Tip="{loc:Tr 自动格式化预览（不修改原文件）}">
+                  IsVisible="{Binding PreviewPanel.CanWrap}" IsEnabled="{Binding PreviewPanel.CanAutoFormat}"
+                  ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding PreviewPanel.AutoFormatTooltip}">
             <Path Data="{StaticResource IconFormat}" Width="13" Height="13" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>

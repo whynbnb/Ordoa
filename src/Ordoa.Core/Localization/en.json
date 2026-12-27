@@ -57,6 +57,8 @@
  "自动换行": "Word wrap",
  "显示行号": "Show line numbers",
  "自动格式化预览（不修改原文件）": "Auto-format preview (does not modify the file)",
+ "文件太大，已禁用自动格式化预览": "File is too large; auto-format preview is disabled",
+ "当前文件类型不支持自动格式化预览": "Auto-format preview is not supported for this file type",
  "自动格式化预览（仅视图，不修改原文件）": "Auto-format preview (view only, does not modify the file)",
  "格式化预览：以下内容已自动排版，仅用于查看，不会修改原文件。": "Formatted preview: the content below is auto-formatted for viewing only. The original file is not modified.",
  "默认关闭；开启后仅对 JSON、XML 等支持的代码预览显示格式化排版，原文件不会被修改；大文件会自动跳过。": "Off by default. When enabled, supported code previews such as JSON and XML are shown formatted; the original file is never modified. Large files are skipped automatically.",

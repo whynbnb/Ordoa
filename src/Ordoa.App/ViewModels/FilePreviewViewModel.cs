@@ -223,6 +223,27 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         _sourceKind is PreviewKind.Code or PreviewKind.Text &&
         PreviewFormatter.CanFormat(_sourceExtension);
 
+    public bool IsAutoFormatActive => AutoFormatPreview && CanAutoFormat;
+
+    public string AutoFormatTooltip
+    {
+        get
+        {
+            if (CanAutoFormat)
+                return L10n.T("自动格式化预览（不修改原文件）");
+            if (_sourceText is not null && _sourceText.Length > PreviewFormatter.MaxFormatCharacters)
+                return L10n.T("文件太大，已禁用自动格式化预览");
+            return L10n.T("当前文件类型不支持自动格式化预览");
+        }
+    }
+
+    private void NotifyAutoFormatStateChanged()
+    {
+        OnPropertyChanged(nameof(CanAutoFormat));
+        OnPropertyChanged(nameof(IsAutoFormatActive));
+        OnPropertyChanged(nameof(AutoFormatTooltip));
+    }
+
     partial void OnWordWrapChanged(bool value)
     {
         if (_services.Settings.Current.PreviewWordWrap == value)
@@ -247,6 +268,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
     partial void OnAutoFormatPreviewChanged(bool value)
     {
+        OnPropertyChanged(nameof(IsAutoFormatActive));
         ApplyPreviewTransform();
         if (_services.Settings.Current.PreviewAutoFormat == value)
             return;
@@ -348,7 +370,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         _sourceExtension = string.Empty;
         _sourceKind = PreviewKind.Loading;
         IsFormattedPreview = false;
-        OnPropertyChanged(nameof(CanAutoFormat));
+        NotifyAutoFormatStateChanged();
         Title = string.Empty;
         Subtitle = string.Empty;
         PathText = string.Empty;
@@ -394,7 +416,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         _sourceExtension = string.Empty;
         _sourceKind = PreviewKind.Loading;
         IsFormattedPreview = false;
-        OnPropertyChanged(nameof(CanAutoFormat));
+        NotifyAutoFormatStateChanged();
         Kind = PreviewKind.Loading;
         ReplaceImage(null);
         Text = null;
@@ -443,7 +465,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
             _sourceText = content.Kind == PreviewKind.Code
                 ? content.Code?.PlainText
                 : content.Text;
-            OnPropertyChanged(nameof(CanAutoFormat));
+            NotifyAutoFormatStateChanged();
             ApplyPreviewTransform();
             _pdfLocalPath = content.PdfLocalPath;
             PdfPageCount = content.PdfPageCount;

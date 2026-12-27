@@ -463,10 +463,10 @@
                 <Path Data="{StaticResource IconLineNumbers}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
-              <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding Preview.AutoFormatPreview}"
+              <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding Preview.IsAutoFormatActive}"
                       Width="28" Height="28" Command="{Binding Preview.ToggleAutoFormatCommand}"
-                      IsVisible="{Binding Preview.CanAutoFormat}"
-                      ToolTip.Tip="{loc:Tr 自动格式化预览（不修改原文件）}">
+                      IsVisible="{Binding Preview.CanWrap}" IsEnabled="{Binding Preview.CanAutoFormat}"
+                      ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding Preview.AutoFormatTooltip}">
                 <Path Data="{StaticResource IconFormat}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
