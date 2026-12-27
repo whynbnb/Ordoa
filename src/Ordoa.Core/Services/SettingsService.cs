@@ -225,6 +225,8 @@ public sealed class AppSettings
     public PreviewPanelPlacement PreviewPanelPlacement { get; set; } = PreviewPanelPlacement.Right;
     /// <summary>Wrap long lines in code and text previews.</summary>
     public bool PreviewWordWrap { get; set; }
+    /// <summary>Show line numbers in code and text previews.</summary>
+    public bool PreviewLineNumbers { get; set; } = true;
     public int SearchDepth { get; set; } = 12;
     public int MaxSearchResults { get; set; } = 3000;
     /// <summary>Recent successful search expressions, newest first.</summary>

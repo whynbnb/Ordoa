@@ -30,14 +30,30 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     {
         _services = services;
         WordWrap = services.Settings.Current.PreviewWordWrap;
+        ShowLineNumbers = services.Settings.Current.PreviewLineNumbers;
         services.Settings.Changed += OnSettingsChanged;
+    }
+
+    private static CodePreview? BuildPlainTextCode(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return null;
+        var lines = new List<CodeLine>();
+        using var reader = new StringReader(text);
+        var number = 1;
+        while (reader.ReadLine() is { } raw)
+            lines.Add(new CodeLine(number++, raw, [new CodeSpan(raw, CodeTokenKind.Text)]));
+        return lines.Count == 0 ? null : new CodePreview(lines, "Text", false, text);
     }
 
     private void OnSettingsChanged(object? sender, EventArgs e)
     {
-        var value = _services.Settings.Current.PreviewWordWrap;
-        if (WordWrap != value)
-            WordWrap = value;
+        var wordWrap = _services.Settings.Current.PreviewWordWrap;
+        if (WordWrap != wordWrap)
+            WordWrap = wordWrap;
+        var lineNumbers = _services.Settings.Current.PreviewLineNumbers;
+        if (ShowLineNumbers != lineNumbers)
+            ShowLineNumbers = lineNumbers;
     }
 
 
@@ -82,6 +98,9 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanWrap))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
     private string? _text;
+
+    [ObservableProperty]
+    private CodePreview? _plainTextCode;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRows))]
@@ -179,10 +198,11 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     private bool _isLoading;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PreviewTextWrapping))]
     private bool _wordWrap;
 
-    public TextWrapping PreviewTextWrapping => WordWrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+    [ObservableProperty]
+    private bool _showLineNumbers = true;
+
     public bool CanWrap => HasCode || HasText;
 
     partial void OnWordWrapChanged(bool value)
@@ -193,8 +213,19 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         _services.Settings.Save();
     }
 
+    partial void OnShowLineNumbersChanged(bool value)
+    {
+        if (_services.Settings.Current.PreviewLineNumbers == value)
+            return;
+        _services.Settings.Current.PreviewLineNumbers = value;
+        _services.Settings.Save();
+    }
+
     [RelayCommand]
     private void ToggleWordWrap() => WordWrap = !WordWrap;
+
+    [RelayCommand]
+    private void ToggleLineNumbers() => ShowLineNumbers = !ShowLineNumbers;
 
     public bool HasImage => Image is not null;
     public bool ShowPlainImage => HasImage && !HasPdf;
@@ -272,6 +303,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         Kind = PreviewKind.Loading;
         ReplaceImage(null);
         Text = null;
+        PlainTextCode = null;
         Rows = [];
         MarkdownBlocks = [];
         Code = null;
@@ -306,6 +338,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         Kind = PreviewKind.Loading;
         ReplaceImage(null);
         Text = null;
+        PlainTextCode = null;
         Rows = [];
         MarkdownBlocks = [];
         Code = null;
@@ -341,6 +374,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
             Kind = content.Kind;
             ReplaceImage(content.Image);
             Text = content.Text;
+            PlainTextCode = BuildPlainTextCode(content.Text);
             Rows = content.Rows ?? [];
             MarkdownBlocks = content.Markdown ?? [];
             Code = content.Code;

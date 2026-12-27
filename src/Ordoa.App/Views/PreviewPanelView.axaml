@@ -27,7 +27,7 @@
     <Grid RowDefinitions="Auto,*,Auto">
       <Border Grid.Row="0" Padding="12,9,8,8" BorderBrush="{DynamicResource BorderBrush}"
               BorderThickness="0,0,0,1">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
           <Path Data="{Binding PreviewPanel.Icon}" Width="20" Height="20" Stretch="Uniform"
                 Fill="{Binding PreviewPanel.IconBrush}" VerticalAlignment="Center"
                 IsVisible="{Binding PreviewPanel.IsOpen}" />
@@ -52,13 +52,19 @@
             <Path Data="{StaticResource IconWrap}" Width="13" Height="13" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
-          <Button Grid.Column="3" Classes="tool" Width="26" Height="26"
+          <Button Grid.Column="3" Classes="tool" Classes.toggled="{Binding PreviewPanel.ShowLineNumbers}"
+                  Width="26" Height="26" Command="{Binding PreviewPanel.ToggleLineNumbersCommand}"
+                  IsVisible="{Binding PreviewPanel.CanWrap}" ToolTip.Tip="{loc:Tr 显示行号}">
+            <Path Data="{StaticResource IconLineNumbers}" Width="13" Height="13" Stretch="Uniform"
+                  Fill="{DynamicResource TextSecondaryBrush}" />
+          </Button>
+          <Button Grid.Column="4" Classes="tool" Width="26" Height="26"
                   Command="{Binding OpenPreviewPanelItemCommand}"
                   ToolTip.Tip="{loc:Tr 打开}" IsVisible="{Binding PreviewPanel.IsOpen}">
             <Path Data="{StaticResource IconOpenExternal}" Width="13" Height="13" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
-          <Button Grid.Column="4" Classes="tool" Width="26" Height="26"
+          <Button Grid.Column="5" Classes="tool" Width="26" Height="26"
                   Command="{Binding TogglePreviewPanelCommand}"
                   ToolTip.Tip="{loc:Tr 关闭预览面板 (F3)}">
             <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform"

@@ -20,12 +20,16 @@ public sealed class CodeView : UserControl
     public static readonly StyledProperty<bool> WordWrapProperty =
         AvaloniaProperty.Register<CodeView, bool>(nameof(WordWrap));
 
+    public static readonly StyledProperty<bool> ShowLineNumbersProperty =
+        AvaloniaProperty.Register<CodeView, bool>(nameof(ShowLineNumbers), defaultValue: true);
+
     private readonly CodeTextView _text = new();
     private readonly ScrollViewer _scrollViewer;
 
     public CodeView()
     {
         _text.WordWrap = WordWrap;
+        _text.ShowLineNumbers = ShowLineNumbers;
         _scrollViewer = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -33,6 +37,7 @@ public sealed class CodeView : UserControl
             Background = Brushes.Transparent,
             Content = _text,
         };
+        _scrollViewer.ScrollChanged += (_, _) => _text.InvalidateVisual();
         _scrollViewer.PointerPressed += (_, e) =>
         {
             if (!e.Handled)
@@ -53,10 +58,17 @@ public sealed class CodeView : UserControl
         set => SetValue(WordWrapProperty, value);
     }
 
+    public bool ShowLineNumbers
+    {
+        get => GetValue(ShowLineNumbersProperty);
+        set => SetValue(ShowLineNumbersProperty, value);
+    }
+
     static CodeView()
     {
         CodeProperty.Changed.AddClassHandler<CodeView>((view, _) => view.Render());
         WordWrapProperty.Changed.AddClassHandler<CodeView>((view, _) => view.ApplyWordWrap());
+        ShowLineNumbersProperty.Changed.AddClassHandler<CodeView>((view, _) => view.ApplyLineNumbers());
     }
 
     public void ClearSelection() => _text.ClearSelection();
@@ -84,6 +96,8 @@ public sealed class CodeView : UserControl
         if (WordWrap)
             _scrollViewer.Offset = new Vector(0, _scrollViewer.Offset.Y);
     }
+
+    private void ApplyLineNumbers() => _text.ShowLineNumbers = ShowLineNumbers;
 }
 
 /// <summary>Scrollable CSV preview table with a sticky-looking header row.</summary>
@@ -167,6 +181,7 @@ internal sealed class CodeTextView : Control
     private double _contentWidth;
     private double _contentHeight;
     private double _layoutWidth;
+    private bool _showLineNumbers = true;
     private TextPosition? _selectionAnchor;
     private TextPosition? _selectionFocus;
     private bool _selecting;
@@ -191,6 +206,19 @@ internal sealed class CodeTextView : Control
             if (_wordWrap == value)
                 return;
             _wordWrap = value;
+            InvalidateMeasure();
+            InvalidateVisual();
+        }
+    }
+
+    public bool ShowLineNumbers
+    {
+        get => _showLineNumbers;
+        set
+        {
+            if (_showLineNumbers == value)
+                return;
+            _showLineNumbers = value;
             InvalidateMeasure();
             InvalidateVisual();
         }
@@ -276,8 +304,15 @@ internal sealed class CodeTextView : Control
             return width;
         }
 
-        var maxNumber = code.Lines[^1].Number.ToString(CultureInfo.InvariantCulture);
-        _gutterWidth = Math.Max(30, MeasureWidth(maxNumber) + NumberGap);
+        if (_showLineNumbers)
+        {
+            var maxNumber = code.Lines[^1].Number.ToString(CultureInfo.InvariantCulture);
+            _gutterWidth = Math.Max(30, MeasureWidth(maxNumber) + NumberGap);
+        }
+        else
+        {
+            _gutterWidth = 0;
+        }
         var codeLimit = wrap ? Math.Max(48, availableWidth - PaddingLeft - _gutterWidth - PaddingRight) : 0;
         var layoutWidth = wrap ? availableWidth : 0;
         double maxLineWidth = 0;
@@ -380,15 +415,18 @@ internal sealed class CodeTextView : Control
                 Flush(force: true);
         }
 
-        for (var i = 0; i < _visualLines.Count; i++)
+        if (_showLineNumbers)
         {
-            var visual = _visualLines[i];
-            if (i > 0 && _visualLines[i - 1].LogicalLine == visual.LogicalLine)
-                continue;
-            var number = code.Lines[visual.LogicalLine].Number.ToString(CultureInfo.InvariantCulture);
-            var formatted = CreateFormatted(number, numberBrush);
-            visual.NumberText = formatted;
-            visual.NumberWidth = formatted.WidthIncludingTrailingWhitespace;
+            for (var i = 0; i < _visualLines.Count; i++)
+            {
+                var visual = _visualLines[i];
+                if (i > 0 && _visualLines[i - 1].LogicalLine == visual.LogicalLine)
+                    continue;
+                var number = code.Lines[visual.LogicalLine].Number.ToString(CultureInfo.InvariantCulture);
+                var formatted = CreateFormatted(number, numberBrush);
+                visual.NumberText = formatted;
+                visual.NumberWidth = formatted.WidthIncludingTrailingWhitespace;
+            }
         }
 
         _layoutWidth = layoutWidth;
@@ -469,7 +507,7 @@ internal sealed class CodeTextView : Control
                 DrawSelection(context, line, y, contentStart, selectionBrush, range);
 
             var baselineY = y + (LineHeight - _referenceHeight) / 2 + _referenceBaseline;
-            if (line.NumberText is { } number)
+            if (_showLineNumbers && line.NumberText is { } number)
             {
                 var numberX = PaddingLeft + _gutterWidth - NumberGap - line.NumberWidth;
                 context.DrawText(number, new Point(numberX, baselineY - number.Baseline));
@@ -567,6 +605,7 @@ internal sealed class CodeTextView : Control
     {
         if (_selecting && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
+            AutoScrollDuringSelection(e.GetPosition(this));
             var position = HitTestClamped(e.GetPosition(this));
             if (position is { } pos && _selectionFocus != pos)
             {
@@ -576,6 +615,28 @@ internal sealed class CodeTextView : Control
             e.Handled = true;
         }
         base.OnPointerMoved(e);
+    }
+
+    private void AutoScrollDuringSelection(Point point)
+    {
+        if (_scrollViewer is null || _scrollViewer.Viewport.Height <= 0)
+            return;
+        var offset = _scrollViewer.Offset;
+        var viewportHeight = _scrollViewer.Viewport.Height;
+        var viewTop = offset.Y;
+        var viewBottom = viewTop + viewportHeight;
+        const double edge = 26;
+        double delta = 0;
+        if (point.Y < viewTop + edge)
+            delta = -Math.Min(64, (viewTop + edge - point.Y) * 0.6 + 10);
+        else if (point.Y > viewBottom - edge)
+            delta = Math.Min(64, (point.Y - (viewBottom - edge)) * 0.6 + 10);
+        if (delta == 0)
+            return;
+        var maxOffset = Math.Max(0, _scrollViewer.Extent.Height - viewportHeight);
+        var next = Math.Clamp(offset.Y + delta, 0, maxOffset);
+        if (Math.Abs(next - offset.Y) > 0.01)
+            _scrollViewer.Offset = new Vector(offset.X, next);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
