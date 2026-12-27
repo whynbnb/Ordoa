@@ -60,7 +60,7 @@ internal static class Program
     // Avalonia configuration; also used by the visual designer.
     public static AppBuilder BuildAvaloniaApp()
     {
-        // Avalonia 12.2.1 marks its X11 drawn-decorations switch experimental.
+        // Avalonia 12.2.2 marks its X11 drawn-decorations switch experimental.
 #pragma warning disable AVALONIA_X11_CSD, AVALONIA_X11_FORCE_CSD
         var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
