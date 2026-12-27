@@ -117,10 +117,15 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Grid.Row="0" Padding="24,16,24,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <StackPanel Spacing="2">
-        <TextBlock Text="{loc:Tr 设置}" Classes="h2" />
-        <TextBlock Text="{loc:Tr 按类别调整外观、浏览、终端、命令、网络与系统行为}" Classes="caption" />
-      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconSettings}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{loc:Tr 设置}" Classes="h2" />
+          <TextBlock Text="{loc:Tr 按类别调整外观、浏览、终端、命令、网络与系统行为}" Classes="caption" />
+        </StackPanel>
+      </Grid>
     </Border>
 
     <Grid Grid.Row="1" ColumnDefinitions="190,*">
@@ -131,7 +136,7 @@
                  SelectionMode="Single" SelectionChanged="OnCategoryChanged">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:SettingsCategoryViewModel">
-              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="4,5">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="6,5">
                 <Path Data="{Binding Icon}" Width="15" Height="15" Stretch="Uniform"
                       VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12.5"
@@ -1416,7 +1421,7 @@
       </ScrollViewer>
     </Grid>
 
-    <Border Grid.Row="2" Padding="18,10,18,14" BorderBrush="{DynamicResource BorderBrush}"
+    <Border Grid.Row="2" Padding="24,10,24,12" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button Content="{loc:Tr 恢复默认值}" Classes="ghost" Click="OnResetClick" />

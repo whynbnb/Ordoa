@@ -13,19 +13,22 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-        <StackPanel Spacing="2">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconGlobe}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="{loc:Tr 发现局域网设备}" Classes="h2" />
           <TextBlock Text="{loc:Tr 通过 mDNS 和 WS-Discovery 查找 SFTP、SMB、FTP 和 WebDAV 服务。}"
                      Classes="caption" TextWrapping="Wrap" />
         </StackPanel>
-        <Button Grid.Column="1" Content="{loc:Tr 重新扫描}" Classes="subtle"
-                Click="OnRescanClick" IsEnabled="{Binding !IsScanning}" />
+        <Button Grid.Column="2" Content="{loc:Tr 重新扫描}" Classes="subtle"
+                Click="OnRescanClick" IsEnabled="{Binding !IsScanning}" VerticalAlignment="Center" />
       </Grid>
     </Border>
 
     <Grid Grid.Row="1" RowDefinitions="Auto,*">
-      <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,10,18,4">
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="22,10,22,4">
         <ProgressBar IsIndeterminate="True" Width="80" Height="3" IsVisible="{Binding IsScanning}" />
         <TextBlock Text="{Binding Status}" Classes="caption" VerticalAlignment="Center"
                    TextWrapping="Wrap" />
@@ -35,7 +38,7 @@
                Background="Transparent" ScrollViewer.VerticalScrollBarVisibility="Auto">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="core:DiscoveredService">
-            <Grid ColumnDefinitions="150,70,*,Auto" ColumnSpacing="10" Margin="18,5,14,5">
+            <Grid ColumnDefinitions="150,70,*,Auto" ColumnSpacing="10" Margin="22,5,22,5">
               <StackPanel Spacing="1">
                 <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis" />
@@ -59,7 +62,7 @@
       </ListBox>
     </Grid>
 
-    <Border Grid.Row="2" Padding="18,10,18,14" BorderBrush="{DynamicResource BorderBrush}"
+    <Border Grid.Row="2" Padding="22,10,22,12" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <TextBlock Text="{loc:Tr 发现依赖局域网组播；防火墙或容器网络可能限制结果。}"

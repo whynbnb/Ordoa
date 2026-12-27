@@ -39,12 +39,11 @@
   </Window.Styles>
 
   <Grid RowDefinitions="Auto,*,Auto">
-    <Border Grid.Row="0" Padding="22,18,22,12" Background="{DynamicResource SidebarBrush}"
+    <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-        <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}">
-          <Path Data="{StaticResource IconCloud}" Width="22" Height="22" Stretch="Uniform"
-                Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconCloud}" />
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
           <TextBlock Text="{Binding HeaderTitle}" Classes="h2" />
@@ -223,8 +222,11 @@
                                automation:AutomationProperties.Name="{loc:Tr 端口}"
                                PlaceholderText="22" />
                       <Button Grid.Column="2" Classes="tool" Width="26" Height="26"
-                              Content="×" Click="OnRemoveJumpHostClick"
-                              ToolTip.Tip="{loc:Tr 移除这一跳}" />
+                              Click="OnRemoveJumpHostClick"
+                              ToolTip.Tip="{loc:Tr 移除这一跳}">
+                        <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform"
+                              Fill="{DynamicResource TextSecondaryBrush}" />
+                      </Button>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                       <TextBox Text="{Binding Username, Mode=TwoWay}"
@@ -279,7 +281,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="2" Padding="18,10,18,14" BorderBrush="{DynamicResource BorderBrush}"
+    <Border Grid.Row="2" Padding="22,10,22,12" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">

@@ -25,7 +25,7 @@
           Classes.bottom="{Binding IsPreviewPanelAtBottom}"
           automation:AutomationProperties.Name="{loc:Tr 预览面板}">
     <Grid RowDefinitions="Auto,*,Auto">
-      <Border Grid.Row="0" Padding="12,9,8,8" BorderBrush="{DynamicResource BorderBrush}"
+      <Border Grid.Row="0" Padding="12,9,12,8" BorderBrush="{DynamicResource BorderBrush}"
               BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
           <Path Data="{Binding PreviewPanel.Icon}" Width="20" Height="20" Stretch="Uniform"
@@ -49,38 +49,38 @@
           <Button Grid.Column="2" Classes="tool" Classes.toggled="{Binding PreviewPanel.WordWrap}"
                   Width="26" Height="26" Command="{Binding PreviewPanel.ToggleWordWrapCommand}"
                   IsVisible="{Binding PreviewPanel.CanWrap}" ToolTip.Tip="{loc:Tr 自动换行}">
-            <Path Data="{StaticResource IconWrap}" Width="13" Height="13" Stretch="Uniform"
+            <Path Data="{StaticResource IconWrap}" Width="14" Height="14" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="3" Classes="tool" Classes.toggled="{Binding PreviewPanel.ShowLineNumbers}"
                   Width="26" Height="26" Command="{Binding PreviewPanel.ToggleLineNumbersCommand}"
                   IsVisible="{Binding PreviewPanel.CanWrap}" ToolTip.Tip="{loc:Tr 显示行号}">
-            <Path Data="{StaticResource IconLineNumbers}" Width="13" Height="13" Stretch="Uniform"
+            <Path Data="{StaticResource IconLineNumbers}" Width="14" Height="14" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding PreviewPanel.IsAutoFormatActive}"
                   Width="26" Height="26" Command="{Binding PreviewPanel.ToggleAutoFormatCommand}"
                   IsVisible="{Binding PreviewPanel.CanWrap}" IsEnabled="{Binding PreviewPanel.CanAutoFormat}"
                   ToolTip.ShowOnDisabled="True" ToolTip.Tip="{Binding PreviewPanel.AutoFormatTooltip}">
-            <Path Data="{StaticResource IconFormat}" Width="13" Height="13" Stretch="Uniform"
+            <Path Data="{StaticResource IconFormat}" Width="14" Height="14" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="5" Classes="tool" Width="26" Height="26"
                   Command="{Binding OpenPreviewPanelItemCommand}"
                   ToolTip.Tip="{loc:Tr 打开}" IsVisible="{Binding PreviewPanel.IsOpen}">
-            <Path Data="{StaticResource IconOpenExternal}" Width="13" Height="13" Stretch="Uniform"
+            <Path Data="{StaticResource IconOpenExternal}" Width="14" Height="14" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
           <Button Grid.Column="6" Classes="tool" Width="26" Height="26"
                   Command="{Binding TogglePreviewPanelCommand}"
                   ToolTip.Tip="{loc:Tr 关闭预览面板 (F3)}">
-            <Path Data="{StaticResource IconClose}" Width="10" Height="10" Stretch="Uniform"
+            <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
                   Fill="{DynamicResource TextSecondaryBrush}" />
           </Button>
         </Grid>
       </Border>
 
-      <Grid Grid.Row="1" RowDefinitions="*,Auto" Margin="10,8,10,0">
+      <Grid Grid.Row="1" RowDefinitions="*,Auto" Margin="12,8,12,0">
         <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8"
                 ClipToBounds="True">
           <Panel>
@@ -102,7 +102,7 @@
 
         <StackPanel Grid.Row="1" Spacing="6">
           <Border IsVisible="{Binding PreviewPanel.HasDetails}" BorderBrush="{DynamicResource BorderBrush}"
-                  BorderThickness="0,1,0,0" Margin="0,7,0,0" Padding="2,7,2,0">
+                  BorderThickness="0,1,0,0" Margin="0,7,0,0" Padding="0,7,0,0">
             <ScrollViewer MaxHeight="150" HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
               <StackPanel Spacing="6">

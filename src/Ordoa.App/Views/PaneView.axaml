@@ -26,7 +26,7 @@
       <Setter Property="Padding" Value="0" />
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="FontSize" Value="11.5" />
       <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -130,9 +130,9 @@
                        TextWrapping="Wrap" />
             <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="5" Padding="8,6">
               <StackPanel Spacing="3">
-                <TextBlock Text="*.cs -node_modules size:&gt;10MB" Classes="tiny" FontFamily="monospace" />
-                <TextBlock Text="content:TODO modified:&gt;7d ext:cs,json" Classes="tiny" FontFamily="monospace" />
-                <TextBlock Text="type:image size:&lt;2MB modified:today" Classes="tiny" FontFamily="monospace" />
+                <TextBlock Text="*.cs -node_modules size:&gt;10MB" Classes="tiny" FontFamily="{DynamicResource MonoFontFamily}" />
+                <TextBlock Text="content:TODO modified:&gt;7d ext:cs,json" Classes="tiny" FontFamily="{DynamicResource MonoFontFamily}" />
+                <TextBlock Text="type:image size:&lt;2MB modified:today" Classes="tiny" FontFamily="{DynamicResource MonoFontFamily}" />
               </StackPanel>
             </Border>
             <TextBlock Classes="fieldhint" Text="{loc:Tr 支持 glob、排除项 -词、ext:、type:、size:、modified:、content:、tag: 和 color:；使用引号包含空格。}"
@@ -213,7 +213,7 @@
         </Button>
         <Button Grid.Column="3" Classes="tool" Command="{Binding RefreshCommand}"
                 ToolTip.Tip="{loc:Tr 刷新 (F5)}">
-          <Path Data="{StaticResource IconRefresh}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{StaticResource IconRefresh}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
 
@@ -221,6 +221,7 @@
                 DoubleTapped="OnBreadcrumbDoubleTapped">
           <Grid>
             <ScrollViewer x:Name="BreadcrumbScroller" IsVisible="{Binding !IsNarrow}"
+                          Margin="0,0,28,0"
                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding Breadcrumbs}">
                 <ItemsControl.ItemsPanel>
@@ -245,7 +246,8 @@
             </ScrollViewer>
 
             <Button Classes="crumb" IsVisible="{Binding IsNarrow}" Click="OnCompactBreadcrumbClick"
-                    HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding DisplayPath}">
+                    HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,28,0"
+                    ToolTip.Tip="{Binding DisplayPath}">
               <TextBlock Text="{Binding Title}" FontSize="12" MaxWidth="160"
                          TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </Button>
@@ -262,7 +264,7 @@
         <Button Grid.Column="4" Classes="tool" Width="24" Height="24" Margin="0,0,2,0"
                 IsVisible="{Binding !IsNarrow}" HorizontalAlignment="Right" VerticalAlignment="Center"
                 Click="OnEditPathClick" ToolTip.Tip="{loc:Tr 编辑路径 (Ctrl+L)}">
-          <Path Data="{StaticResource IconRename}" Width="11" Height="11" Stretch="Uniform"
+          <Path Data="{StaticResource IconRename}" Width="12" Height="12" Stretch="Uniform"
                 Fill="{DynamicResource TextTertiaryBrush}" />
         </Button>
 
@@ -272,7 +274,7 @@
                    automation:AutomationProperties.HelpText="{loc:Tr 输入以过滤；按 Enter 进行深度搜索}"
                    Padding="26,4,26,4" MinHeight="28" KeyDown="OnSearchKeyDown"
                    PlaceholderText="{loc:Tr 搜索}" ToolTip.Tip="{loc:Tr 输入以过滤；按 Enter 进行深度搜索}" />
-          <Path Data="{StaticResource IconSearch}" Width="13" Height="13" Stretch="Uniform"
+          <Path Data="{StaticResource IconSearch}" Width="14" Height="14" Stretch="Uniform"
                 Fill="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Left"
                 VerticalAlignment="Center" Margin="9,0,0,0" IsHitTestVisible="False" />
           <Button Classes="tool" Width="20" Height="20" Padding="0" HorizontalAlignment="Right"
@@ -286,14 +288,14 @@
 
         <Button Grid.Column="6" Classes="tool" Command="{Binding ToggleViewCommand}"
                 IsVisible="{Binding !IsNarrow}" ToolTip.Tip="{Binding ViewTooltip}">
-          <Path Data="{Binding ViewIcon}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{Binding ViewIcon}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
 
         <Button Grid.Column="7" Classes="tool" IsVisible="{Binding !IsNarrow}"
                 Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).ToggleSplitCommand}"
                 ToolTip.Tip="{loc:Tr 分屏 (Ctrl+\)}">
-          <Path Data="{StaticResource IconSplit}" Width="14" Height="14" Stretch="Uniform"
+          <Path Data="{StaticResource IconSplit}" Width="15" Height="15" Stretch="Uniform"
                 Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
 
@@ -366,7 +368,7 @@
     <Border Grid.Row="1" Background="{DynamicResource WarningSoftBrush}" Padding="10,5"
             IsVisible="{Binding IsTrash}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-        <Path Data="{StaticResource IconTrash}" Width="13" Height="13" Stretch="Uniform"
+        <Path Data="{StaticResource IconTrash}" Width="14" Height="14" Stretch="Uniform"
               Fill="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
         <TextBlock Grid.Column="1" Text="{loc:Tr 回收站中的项目可以恢复；清空后无法撤销。}"
                    Classes="caption" VerticalAlignment="Center" />
@@ -381,7 +383,7 @@
     <Border Grid.Row="1" Background="{DynamicResource AccentSoftBrush}" Padding="10,5"
             IsVisible="{Binding IsSearchActive}">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8">
-        <Path Data="{StaticResource IconSearch}" Width="12" Height="12" Stretch="Uniform"
+        <Path Data="{StaticResource IconSearch}" Width="13" Height="13" Stretch="Uniform"
               Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <TextBlock Text="{Binding SearchStatus}" FontSize="11.5" />
@@ -410,122 +412,123 @@
           <Grid>
           <Grid x:Name="WideHeader" Classes="headerwide" IsVisible="{Binding !IsNarrow}" ColumnDefinitions="*,74,116,88,110,86,92" ColumnSpacing="0">
             <Button Grid.Column="{Binding NameColumnIndex}" Classes="header" Tag="Name" Click="OnSortHeaderClick">
-              <Grid ColumnDefinitions="6,*,4">
-                <Border Grid.Column="0" Classes="colgrip" Tag="Name" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
-                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
-                        PointerReleased="OnColumnReorderReleased" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+              <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 名称}" Classes="columnvalue" />
                   <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Name}" />
                 </StackPanel>
-                <Border Grid.Column="2" Classes="colresize" Tag="Name"
+                <Border Classes="colgrip" Tag="Name" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+                        HorizontalAlignment="Left" Width="6"
+                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
+                        PointerReleased="OnColumnReorderReleased" />
+                <Border Classes="colresize" Tag="Name" HorizontalAlignment="Right" Width="4"
                         PointerPressed="OnColumnResizePressed" PointerMoved="OnColumnResizeMoved"
                         PointerReleased="OnColumnResizeReleased" DoubleTapped="OnColumnResizeDoubleTapped" />
               </Grid>
             </Button>
-            <Button Grid.Column="{Binding SizeColumnIndex}" Classes="header" Tag="Size" Click="OnSortHeaderClick"
-                    IsVisible="{Binding ShowSizeColumn}" HorizontalContentAlignment="Stretch">
-              <Grid ColumnDefinitions="6,*,4">
-                <Border Grid.Column="0" Classes="colgrip" Tag="Size" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
-                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
-                        PointerReleased="OnColumnReorderReleased" />
-                <Grid Grid.Column="1" ColumnDefinitions="*,15" Margin="2,0,0,0">
+            <Button Grid.Column="{Binding SizeColumnIndex}" Classes="header" Tag="Size" Click="OnSortHeaderClick" IsVisible="{Binding ShowSizeColumn}" HorizontalContentAlignment="Stretch">
+              <Grid>
+                <Grid ColumnDefinitions="*,15">
                   <TextBlock Text="{loc:Tr 大小}" Classes="columnvalue" HorizontalAlignment="Right" />
                   <Path Grid.Column="1" Data="{StaticResource IconArrowDown}" Width="9" Height="9"
                         Stretch="Uniform" Fill="{DynamicResource AccentBrush}"
-                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,3,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0"
                         RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Size}" />
                 </Grid>
-                <Border Grid.Column="2" Classes="colresize" Tag="Size"
+                <Border Classes="colgrip" Tag="Size" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+                        HorizontalAlignment="Left" Width="6"
+                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
+                        PointerReleased="OnColumnReorderReleased" />
+                <Border Classes="colresize" Tag="Size" HorizontalAlignment="Right" Width="4"
                         PointerPressed="OnColumnResizePressed" PointerMoved="OnColumnResizeMoved"
                         PointerReleased="OnColumnResizeReleased" DoubleTapped="OnColumnResizeDoubleTapped" />
               </Grid>
             </Button>
-            <Button Grid.Column="{Binding ModifiedColumnIndex}" Classes="header" Tag="Modified" Click="OnSortHeaderClick"
-                    IsVisible="{Binding ShowModifiedColumn}">
-              <Grid ColumnDefinitions="6,*,4">
-                <Border Grid.Column="0" Classes="colgrip" Tag="Modified" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
-                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
-                        PointerReleased="OnColumnReorderReleased" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+            <Button Grid.Column="{Binding ModifiedColumnIndex}" Classes="header" Tag="Modified" Click="OnSortHeaderClick" IsVisible="{Binding ShowModifiedColumn}">
+              <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 修改时间}" Classes="columnvalue" />
                   <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Modified}" />
                 </StackPanel>
-                <Border Grid.Column="2" Classes="colresize" Tag="Modified"
+                <Border Classes="colgrip" Tag="Modified" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+                        HorizontalAlignment="Left" Width="6"
+                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
+                        PointerReleased="OnColumnReorderReleased" />
+                <Border Classes="colresize" Tag="Modified" HorizontalAlignment="Right" Width="4"
                         PointerPressed="OnColumnResizePressed" PointerMoved="OnColumnResizeMoved"
                         PointerReleased="OnColumnResizeReleased" DoubleTapped="OnColumnResizeDoubleTapped" />
               </Grid>
             </Button>
-            <Button Grid.Column="{Binding TypeColumnIndex}" Classes="header" Tag="Type" Click="OnSortHeaderClick"
-                    IsVisible="{Binding ShowTypeColumn}">
-              <Grid ColumnDefinitions="6,*,4">
-                <Border Grid.Column="0" Classes="colgrip" Tag="Type" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
-                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
-                        PointerReleased="OnColumnReorderReleased" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+            <Button Grid.Column="{Binding TypeColumnIndex}" Classes="header" Tag="Type" Click="OnSortHeaderClick" IsVisible="{Binding ShowTypeColumn}">
+              <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 类型}" Classes="columnvalue" />
                   <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Type}" />
                 </StackPanel>
-                <Border Grid.Column="2" Classes="colresize" Tag="Type"
+                <Border Classes="colgrip" Tag="Type" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+                        HorizontalAlignment="Left" Width="6"
+                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
+                        PointerReleased="OnColumnReorderReleased" />
+                <Border Classes="colresize" Tag="Type" HorizontalAlignment="Right" Width="4"
                         PointerPressed="OnColumnResizePressed" PointerMoved="OnColumnResizeMoved"
                         PointerReleased="OnColumnResizeReleased" DoubleTapped="OnColumnResizeDoubleTapped" />
               </Grid>
             </Button>
-            <Button Grid.Column="{Binding TagsColumnIndex}" Classes="header" Tag="Tags"
-                    IsVisible="{Binding ShowTagsColumn}">
-              <Grid ColumnDefinitions="6,*,4">
-                <Border Grid.Column="0" Classes="colgrip" Tag="Tags" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+            <Button Grid.Column="{Binding TagsColumnIndex}" Classes="header" Tag="Tags" IsVisible="{Binding ShowTagsColumn}">
+              <Grid>
+                <TextBlock Text="{loc:Tr 标签}" Classes="columnvalue" />
+                <Border Classes="colgrip" Tag="Tags" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+                        HorizontalAlignment="Left" Width="6"
                         PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
                         PointerReleased="OnColumnReorderReleased" />
-                <TextBlock Grid.Column="1" Text="{loc:Tr 标签}" Classes="columnvalue" Margin="2,0,0,0" />
-                <Border Grid.Column="2" Classes="colresize" Tag="Tags"
+                <Border Classes="colresize" Tag="Tags" HorizontalAlignment="Right" Width="4"
                         PointerPressed="OnColumnResizePressed" PointerMoved="OnColumnResizeMoved"
                         PointerReleased="OnColumnResizeReleased" DoubleTapped="OnColumnResizeDoubleTapped" />
               </Grid>
             </Button>
-            <Button Grid.Column="{Binding PermissionsColumnIndex}" Classes="header" Tag="Permissions"
-                    Click="OnSortHeaderClick" IsVisible="{Binding ShowPermissionColumn}">
-              <Grid ColumnDefinitions="6,*,4">
-                <Border Grid.Column="0" Classes="colgrip" Tag="Permissions" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
-                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
-                        PointerReleased="OnColumnReorderReleased" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+            <Button Grid.Column="{Binding PermissionsColumnIndex}" Classes="header" Tag="Permissions" Click="OnSortHeaderClick" IsVisible="{Binding ShowPermissionColumn}">
+              <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 权限}" Classes="columnvalue" />
                   <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Permissions}" />
                 </StackPanel>
-                <Border Grid.Column="2" Classes="colresize" Tag="Permissions"
+                <Border Classes="colgrip" Tag="Permissions" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+                        HorizontalAlignment="Left" Width="6"
+                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
+                        PointerReleased="OnColumnReorderReleased" />
+                <Border Classes="colresize" Tag="Permissions" HorizontalAlignment="Right" Width="4"
                         PointerPressed="OnColumnResizePressed" PointerMoved="OnColumnResizeMoved"
                         PointerReleased="OnColumnResizeReleased" DoubleTapped="OnColumnResizeDoubleTapped" />
               </Grid>
             </Button>
-            <Button Grid.Column="{Binding OwnerColumnIndex}" Classes="header" Tag="Owner" Click="OnSortHeaderClick"
-                    IsVisible="{Binding ShowOwnerColumn}">
-              <Grid ColumnDefinitions="6,*,4">
-                <Border Grid.Column="0" Classes="colgrip" Tag="Owner" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
-                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
-                        PointerReleased="OnColumnReorderReleased" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+            <Button Grid.Column="{Binding OwnerColumnIndex}" Classes="header" Tag="Owner" Click="OnSortHeaderClick" IsVisible="{Binding ShowOwnerColumn}">
+              <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="{loc:Tr 所有者}" Classes="columnvalue" />
                   <Path Data="{StaticResource IconArrowDown}" Width="9" Height="9" Stretch="Uniform"
                         Fill="{DynamicResource AccentBrush}" RenderTransformOrigin="50%,50%"
                         RenderTransform="{Binding SortDescending, Converter={StaticResource SortArrowConverter}}"
                         IsVisible="{Binding SortColumn, Converter={StaticResource EqualsConverter}, ConverterParameter=Owner}" />
                 </StackPanel>
-                <Border Grid.Column="2" Classes="colresize" Tag="Owner"
+                <Border Classes="colgrip" Tag="Owner" ToolTip.Tip="{loc:Tr 拖动调整列顺序}"
+                        HorizontalAlignment="Left" Width="6"
+                        PointerPressed="OnColumnReorderPressed" PointerMoved="OnColumnReorderMoved"
+                        PointerReleased="OnColumnReorderReleased" />
+                <Border Classes="colresize" Tag="Owner" HorizontalAlignment="Right" Width="4"
                         PointerPressed="OnColumnResizePressed" PointerMoved="OnColumnResizeMoved"
                         PointerReleased="OnColumnResizeReleased" DoubleTapped="OnColumnResizeDoubleTapped" />
               </Grid>

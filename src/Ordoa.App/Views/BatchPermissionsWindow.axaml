@@ -11,10 +11,15 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <StackPanel Spacing="2">
-        <TextBlock Text="{loc:Tr 批量权限}" Classes="h2" />
-        <TextBlock Text="{Binding Summary}" Classes="caption" />
-      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconLock}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{loc:Tr 批量权限}" Classes="h2" />
+          <TextBlock Text="{Binding Summary}" Classes="caption" />
+        </StackPanel>
+      </Grid>
     </Border>
 
     <StackPanel Grid.Row="1" Margin="22,16" Spacing="12">
@@ -38,7 +43,7 @@
                  Classes="caption" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={StaticResource NotNullConverter}}" />
     </StackPanel>
 
-    <Border Grid.Row="2" Padding="18,10,18,14" BorderBrush="{DynamicResource BorderBrush}"
+    <Border Grid.Row="2" Padding="22,10,22,12" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <ProgressBar IsIndeterminate="True" Width="80" Height="3" HorizontalAlignment="Left"

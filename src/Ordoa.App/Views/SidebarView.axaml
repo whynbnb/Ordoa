@@ -27,8 +27,8 @@
               Classes.compactitem="{Binding IsBookmark}"
               Opacity="{Binding IsDropTarget, Converter={StaticResource BoolToOpacityConverter}}">
           <Path Data="{Binding Icon}" Fill="{Binding IconBrush}"
-                Width="15" Height="15" Stretch="Uniform" VerticalAlignment="Center"
-                Margin="0,0,9,0" />
+                Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                Margin="0,0,8,0" />
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{Binding Label}" Classes="sidebarlabel" />
             <TextBlock Text="{Binding Detail}" Classes="sidebardetail"
@@ -251,7 +251,7 @@
     <!-- Keep this strip exactly as tall as the content title bar so both
          columns share the same baseline. On macOS it only reserves room for
          the native traffic lights; the product lock-up is hidden there. -->
-    <Border Height="41" Padding="14,0,10,0" PointerPressed="OnSidebarHeaderPointerPressed"
+    <Border Height="41" Padding="17,0,10,0" PointerPressed="OnSidebarHeaderPointerPressed"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="Auto,Auto,*">
         <Border Grid.Column="0" Width="76" IsVisible="{Binding ReserveMacOSTrafficLights}" />
@@ -293,14 +293,14 @@
         <Button Classes="sidebaritem" Click="OnSettingsClick">
           <Grid ColumnDefinitions="Auto,*">
             <Path Data="{StaticResource IconSettings}" Fill="{DynamicResource TextSecondaryBrush}"
-                  Width="15" Height="15" Stretch="Uniform" Margin="0,0,9,0" />
+                  Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBlock Grid.Column="1" Text="{loc:Tr 设置}" Classes="sidebarlabel" />
           </Grid>
         </Button>
         <Button Classes="sidebaritem" Click="OnAboutClick">
           <Grid ColumnDefinitions="Auto,*">
             <Path Data="{StaticResource IconKeyboard}" Fill="{DynamicResource TextSecondaryBrush}"
-                  Width="15" Height="15" Stretch="Uniform" Margin="0,0,9,0" />
+                  Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBlock Grid.Column="1" Text="{loc:Tr 关于与快捷键}" Classes="sidebarlabel" />
           </Grid>
         </Button>

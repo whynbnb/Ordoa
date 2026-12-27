@@ -105,25 +105,29 @@
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="7">
         <Button Classes="tool" Width="26" Height="26" Click="OnPreviousPageClick"
                 IsEnabled="{Binding CanPreviousPdfPage}" ToolTip.Tip="{loc:Tr 上一页}">
-          <TextBlock Text="‹" FontSize="17" />
+          <Path Data="{StaticResource IconChevronLeft}" Width="14" Height="14" Stretch="Uniform"
+                Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <TextBlock Grid.Column="1" Text="{Binding PdfPageText}" Classes="caption"
                    VerticalAlignment="Center" MinWidth="54" TextAlignment="Center" />
         <Button Grid.Column="2" Classes="tool" Width="26" Height="26" Click="OnNextPageClick"
                 IsEnabled="{Binding CanNextPdfPage}" ToolTip.Tip="{loc:Tr 下一页}">
-          <TextBlock Text="›" FontSize="17" />
+          <Path Data="{StaticResource IconChevronRight}" Width="14" Height="14" Stretch="Uniform"
+                Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <TextBlock Grid.Column="3" Text="{loc:Tr 可与页面缩放配合查看}" Classes="tiny"
                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         <Button Grid.Column="4" Classes="tool" Width="26" Height="26" Click="OnZoomOutClick"
                 ToolTip.Tip="{loc:Tr 缩小}">
-          <TextBlock Text="−" FontSize="16" />
+          <Path Data="{StaticResource IconMinus}" Width="14" Height="14" Stretch="Uniform"
+                Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
         <TextBlock Grid.Column="5" Text="{Binding PdfZoom}" Classes="caption"
                    VerticalAlignment="Center" MinWidth="34" TextAlignment="Center" />
         <Button Grid.Column="6" Classes="tool" Width="26" Height="26" Click="OnZoomInClick"
                 ToolTip.Tip="{loc:Tr 放大}">
-          <TextBlock Text="+" FontSize="16" />
+          <Path Data="{StaticResource IconPlus}" Width="14" Height="14" Stretch="Uniform"
+                Fill="{DynamicResource TextSecondaryBrush}" />
         </Button>
       </Grid>
     </Border>

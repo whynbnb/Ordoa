@@ -122,7 +122,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="1" Padding="18,10,18,14" BorderBrush="{DynamicResource BorderBrush}"
+    <Border Grid.Row="1" Padding="28,10,28,14" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0">
       <Button Content="{loc:Tr 关闭}" Classes="accent" HorizontalAlignment="Right" Click="OnCloseClick" IsDefault="True" />
     </Border>

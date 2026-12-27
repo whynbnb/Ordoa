@@ -59,14 +59,19 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <StackPanel Spacing="2">
-        <TextBlock Text="{loc:Tr 批量重命名}" Classes="h2" />
-        <TextBlock Text="{loc:Tr 使用查找替换、序号、大小写、扩展名和日期变量批量修改名称}"
-                   Classes="caption" />
-      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconRename}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{loc:Tr 批量重命名}" Classes="h2" />
+          <TextBlock Text="{loc:Tr 使用查找替换、序号、大小写、扩展名和日期变量批量修改名称}"
+                     Classes="caption" />
+        </StackPanel>
+      </Grid>
     </Border>
 
-    <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="12" Margin="18,12,18,10">
+    <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="12" Margin="22,14,22,10">
       <Border Grid.Row="0" Classes="card" Padding="14,12">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
@@ -168,8 +173,10 @@
                   <Border Padding="12,0" ToolTip.Tip="{Binding ToolTipText}">
                     <Grid ColumnDefinitions="*,18,*,90">
                       <TextBlock Text="{Binding OriginalName}" Classes="oldname" />
-                      <TextBlock Grid.Column="1" Text="→" Classes="tiny"
-                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <Path Grid.Column="1" Data="{StaticResource IconForward}"
+                            Width="10" Height="10" Stretch="Uniform"
+                            Fill="{DynamicResource TextTertiaryBrush}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Text="{Binding NewName}" Classes="newname"
                                  Classes.issue="{Binding HasIssue}"
                                  Classes.unchanged="{Binding IsUnchanged}" />
@@ -185,7 +192,7 @@
       </Grid>
     </Grid>
 
-    <Border Grid.Row="2" Padding="18,10,18,14" BorderBrush="{DynamicResource BorderBrush}"
+    <Border Grid.Row="2" Padding="22,10,22,12" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <StackPanel VerticalAlignment="Center" Spacing="2">

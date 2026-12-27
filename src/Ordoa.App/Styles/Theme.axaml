@@ -431,6 +431,23 @@
     <Setter Property="CornerRadius" Value="12"/>
   </Style>
 
+  <!-- Shared dialog header icon tile so every window uses the same badge. -->
+  <Style Selector="Border.dialogicon">
+    <Setter Property="Width" Value="32"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.dialogicon Path">
+    <Setter Property="Width" Value="17"/>
+    <Setter Property="Height" Value="17"/>
+    <Setter Property="Stretch" Value="Uniform"/>
+    <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+
   <Style Selector="Border.divider">
     <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
     <Setter Property="Height" Value="1"/>

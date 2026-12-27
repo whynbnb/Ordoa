@@ -12,12 +12,16 @@
     <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-          <StackPanel Spacing="2">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+          <Border Classes="dialogicon">
+            <Path Data="{StaticResource IconPanel}" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
             <TextBlock Text="{loc:Tr 文件夹比较与同步}" Classes="h2" />
             <TextBlock Text="{loc:Tr 递归比较两个文件夹，并按需同步缺失或较新的文件}" Classes="caption" />
           </StackPanel>
-          <Button Grid.Column="1" Content="{loc:Tr 重新扫描}" Classes="subtle" Click="OnRescanClick" />
+          <Button Grid.Column="2" Content="{loc:Tr 重新扫描}" Classes="subtle" Click="OnRescanClick"
+                  VerticalAlignment="Center" />
         </Grid>
         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
           <Border Classes="card" Padding="10,7">
@@ -38,7 +42,7 @@
       </StackPanel>
     </Border>
 
-    <Border Grid.Row="1" Padding="18,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+    <Border Grid.Row="1" Padding="22,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
           <CheckBox Content="{loc:Tr 包含隐藏项}" IsChecked="{Binding IncludeHidden, Mode=TwoWay}" />
@@ -57,7 +61,7 @@
 
     <Grid Grid.Row="2" RowDefinitions="Auto,*">
       <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource BorderBrush}"
-              BorderThickness="0,0,0,1" Padding="16,0,14,0" Height="28">
+              BorderThickness="0,0,0,1" Padding="22,0,22,0" Height="28">
         <Grid ColumnDefinitions="*,110,190,190,84" ColumnSpacing="0">
           <TextBlock Text="{loc:Tr 相对路径}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBlock Grid.Column="1" Text="{loc:Tr 状态}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -72,7 +76,7 @@
                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:FolderCompareRowViewModel">
-            <Grid ColumnDefinitions="*,110,190,190,84" Margin="16,2,14,2" MinHeight="30">
+            <Grid ColumnDefinitions="*,110,190,190,84" Margin="22,2,22,2" MinHeight="30">
               <TextBlock Text="{Binding RelativePath}" FontSize="12" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativePath}" />
               <TextBlock Grid.Column="1" Text="{Binding StateText}" FontSize="11.5"
@@ -82,12 +86,18 @@
               <TextBlock Grid.Column="3" Text="{Binding RightInfo}" FontSize="11.5" Classes="columnvalue"
                          TextTrimming="CharacterEllipsis" />
               <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Button Classes="tool" Width="24" Height="24" Content="←"
+                <Button Classes="tool" Width="24" Height="24"
                         IsEnabled="{Binding CanCopyLeft}" Click="OnRowCopyLeftClick"
-                        ToolTip.Tip="{loc:Tr 复制到左侧}" />
-                <Button Classes="tool" Width="24" Height="24" Content="→"
+                        ToolTip.Tip="{loc:Tr 复制到左侧}">
+                  <Path Data="{StaticResource IconBack}" Width="12" Height="12" Stretch="Uniform"
+                        Fill="{DynamicResource TextSecondaryBrush}" />
+                </Button>
+                <Button Classes="tool" Width="24" Height="24"
                         IsEnabled="{Binding CanCopyRight}" Click="OnRowCopyRightClick"
-                        ToolTip.Tip="{loc:Tr 复制到右侧}" />
+                        ToolTip.Tip="{loc:Tr 复制到右侧}">
+                  <Path Data="{StaticResource IconForward}" Width="12" Height="12" Stretch="Uniform"
+                        Fill="{DynamicResource TextSecondaryBrush}" />
+                </Button>
               </StackPanel>
             </Grid>
           </DataTemplate>
@@ -95,7 +105,7 @@
       </ListBox>
     </Grid>
 
-    <Border Grid.Row="3" Padding="18,10,18,14" BorderBrush="{DynamicResource BorderBrush}"
+    <Border Grid.Row="3" Padding="22,10,22,12" BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">

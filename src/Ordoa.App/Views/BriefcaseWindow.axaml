@@ -11,13 +11,16 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <StackPanel Spacing="3">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconSync}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
           <TextBlock Text="{loc:Tr 公文包}" Classes="h2" />
           <TextBlock Text="{loc:Tr 在 U 盘、NAS 或不同磁盘之间同步改动的文件；不是备份，请保留重要文件的其他副本}"
                      Classes="caption" TextWrapping="Wrap" />
         </StackPanel>
-        <Button Grid.Column="1" Content="{loc:Tr 新建公文包…}" Classes="subtle"
+        <Button Grid.Column="2" Content="{loc:Tr 新建公文包…}" Classes="subtle"
                 Click="OnNewClick" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center" />
       </Grid>
     </Border>
@@ -26,7 +29,7 @@
       <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}"
               BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
         <Grid RowDefinitions="Auto,*">
-          <TextBlock Grid.Row="0" Text="{loc:Tr 本机绑定的公文包}" Classes="tiny" Margin="14,12,14,6" />
+          <TextBlock Grid.Row="0" Text="{loc:Tr 本机绑定的公文包}" Classes="tiny" Margin="10,12,10,6" />
           <ListBox Grid.Row="1" ItemsSource="{Binding Bindings}"
                    SelectedItem="{Binding SelectedBinding, Mode=TwoWay}"
                    IsEnabled="{Binding CanSelectBinding}" Background="Transparent" BorderThickness="0"
@@ -48,7 +51,7 @@
       <Grid Grid.Column="1">
         <ScrollViewer IsVisible="{Binding ShowCreatePanel}" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
-          <StackPanel Margin="20,16,20,20" Spacing="12" IsEnabled="{Binding !IsBusy}">
+          <StackPanel Margin="22,16,22,20" Spacing="12" IsEnabled="{Binding !IsBusy}">
             <StackPanel Spacing="2">
               <TextBlock Text="{loc:Tr 新建或打开公文包}" Classes="h2" />
               <TextBlock Text="{loc:Tr 公文包可以放在 U 盘、NAS 或任意磁盘文件夹中；配置保存在根目录的隐藏文件 .ordoa-briefcase.json 内。}"
@@ -108,7 +111,7 @@
         </ScrollViewer>
 
         <StackPanel IsVisible="{Binding ShowEmptyState}" HorizontalAlignment="Center"
-                    VerticalAlignment="Center" Spacing="10" MaxWidth="430" Margin="20">
+                    VerticalAlignment="Center" Spacing="10" MaxWidth="430" Margin="22">
           <TextBlock Text="{loc:Tr 还没有绑定的公文包}" Classes="h2" HorizontalAlignment="Center" />
           <TextBlock Text="{loc:Tr 选择 U 盘、NAS 或磁盘上的文件夹作为公文包，再绑定一个工作文件夹，即可预览并同步两侧的变化。}"
                      Classes="caption" TextAlignment="Center" TextWrapping="Wrap" />
@@ -117,7 +120,7 @@
         </StackPanel>
 
         <Grid IsVisible="{Binding ShowBindingPanel}" RowDefinitions="Auto,Auto,*,Auto"
-              Margin="18,14,18,12" RowSpacing="10">
+              Margin="22,14,22,12" RowSpacing="10">
           <Border Grid.Row="0" Classes="card" Padding="12,10">
             <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="5">
               <TextBlock Text="{loc:Tr 名称}" Classes="fieldlabel" />
@@ -170,7 +173,7 @@
             <Grid Grid.Row="1">
               <Border Background="{DynamicResource SurfaceAltBrush}"
                       BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
-                      Padding="10,0,8,0" Height="26" VerticalAlignment="Top">
+                      Padding="4,0,4,0" Height="26" VerticalAlignment="Top">
                 <Grid ColumnDefinitions="*,140,260" ColumnSpacing="8">
                   <TextBlock Text="{loc:Tr 相对路径}" FontSize="11.5"
                              Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
@@ -212,7 +215,7 @@
       </Grid>
     </Grid>
 
-    <Border Grid.Row="2" Padding="18,10,18,12" Background="{DynamicResource SidebarBrush}"
+    <Border Grid.Row="2" Padding="22,10,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
         <StackPanel Spacing="3" VerticalAlignment="Center">

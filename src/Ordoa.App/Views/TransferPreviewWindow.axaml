@@ -10,12 +10,17 @@
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackgroundBrush}">
   <Grid RowDefinitions="Auto,*,Auto">
-    <Border Grid.Row="0" Padding="22,15" Background="{DynamicResource SidebarBrush}"
+    <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <StackPanel Spacing="2">
-        <TextBlock Text="{Binding TitleText}" Classes="h2" />
-        <TextBlock Text="{Binding SummaryText}" Classes="caption" />
-      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconSync}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+          <TextBlock Text="{Binding TitleText}" Classes="h2" />
+          <TextBlock Text="{Binding SummaryText}" Classes="caption" />
+        </StackPanel>
+      </Grid>
     </Border>
 
     <ScrollViewer Grid.Row="1" Padding="22,14" VerticalScrollBarVisibility="Auto">
@@ -57,7 +62,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="2" Padding="18,12" Background="{DynamicResource SidebarBrush}"
+    <Border Grid.Row="2" Padding="22,10,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Content="{loc:Tr 取消}" Click="OnCancelClick" />

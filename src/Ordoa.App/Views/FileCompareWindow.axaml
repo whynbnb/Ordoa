@@ -10,24 +10,27 @@
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackgroundBrush}">
   <Grid RowDefinitions="Auto,Auto,*,Auto">
-    <Border Grid.Row="0" Padding="22,15" Background="{DynamicResource SidebarBrush}"
+    <Border Grid.Row="0" Padding="22,16,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-        <StackPanel Spacing="2">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <Border Classes="dialogicon">
+          <Path Data="{StaticResource IconPanel}" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
           <TextBlock Text="{loc:Tr 文件比较}" Classes="h2" />
           <TextBlock Text="{Binding SummaryText}" Classes="caption" TextWrapping="Wrap" />
         </StackPanel>
-        <Button Grid.Column="1" Content="{loc:Tr 关闭}" Click="OnCloseClick" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Content="{loc:Tr 关闭}" Click="OnCloseClick" VerticalAlignment="Center" />
       </Grid>
     </Border>
 
-    <Border Grid.Row="1" Padding="16,8" Background="{DynamicResource SurfaceAltBrush}"
+    <Border Grid.Row="1" Padding="0,8" Background="{DynamicResource SurfaceAltBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-        <TextBlock Text="{Binding LeftHeader}" FontSize="12" FontWeight="SemiBold"
-                   TextTrimming="CharacterEllipsis" />
-        <TextBlock Grid.Column="1" Text="{Binding RightHeader}" FontSize="12" FontWeight="SemiBold"
-                   TextTrimming="CharacterEllipsis" />
+      <Grid ColumnDefinitions="48,*,48,*">
+        <TextBlock Grid.Column="1" Text="{Binding LeftHeader}" FontSize="12" FontWeight="SemiBold"
+                   Margin="8,0" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="3" Text="{Binding RightHeader}" FontSize="12" FontWeight="SemiBold"
+                   Margin="8,0" TextTrimming="CharacterEllipsis" />
       </Grid>
     </Border>
 
@@ -69,7 +72,7 @@
       </ListBox.ItemTemplate>
     </ListBox>
 
-    <Border Grid.Row="3" Padding="18,12" Background="{DynamicResource SidebarBrush}"
+    <Border Grid.Row="3" Padding="22,10,22,12" Background="{DynamicResource SidebarBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{loc:Tr 红色为左侧差异，绿色为右侧差异。}" Classes="tiny" VerticalAlignment="Center" />
