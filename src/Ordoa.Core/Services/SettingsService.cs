@@ -227,6 +227,8 @@ public sealed class AppSettings
     public bool PreviewWordWrap { get; set; }
     /// <summary>Show line numbers in code and text previews.</summary>
     public bool PreviewLineNumbers { get; set; } = true;
+    /// <summary>Format supported code previews in the view only; never modifies the source file.</summary>
+    public bool PreviewAutoFormat { get; set; }
     public int SearchDepth { get; set; } = 12;
     public int MaxSearchResults { get; set; } = 3000;
     /// <summary>Recent successful search expressions, newest first.</summary>

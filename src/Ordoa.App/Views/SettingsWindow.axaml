@@ -819,6 +819,14 @@
                         SelectedIndex="{Binding PreviewPanelPlacementIndex, Mode=TwoWay}"
                         MinWidth="160" HorizontalAlignment="Left" />
             </Grid>
+
+            <StackPanel Spacing="4" Margin="0,4,0,0">
+              <CheckBox Content="{loc:Tr 自动格式化预览（仅视图，不修改原文件）}"
+                        IsChecked="{Binding AutoFormatPreview, Mode=TwoWay}" />
+              <views:HintBlock Classes="inlineHint" Classes.collapsed="{Binding CollapseHints}"
+                               Text="{loc:Tr 默认关闭；开启后仅对 JSON、XML 等支持的代码预览显示格式化排版，原文件不会被修改。}"
+                               IsCollapsed="{Binding CollapseHints}" />
+            </StackPanel>
           </StackPanel>
 
           <!-- Terminal -->

@@ -7,8 +7,17 @@
              x:DataType="vm:FilePreviewViewModel"
              x:CompileBindings="True"
              x:Class="Ordoa.App.Views.PreviewContentView">
-  <Grid RowDefinitions="*,Auto">
-    <Panel Grid.Row="0">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="0" IsVisible="{Binding IsFormattedPreview}"
+            Background="{DynamicResource AccentSoftBrush}" Padding="12,6">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Path Data="{StaticResource IconFormat}" Width="12" Height="12" Stretch="Uniform"
+              Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+        <TextBlock Text="{loc:Tr 格式化预览：以下内容已自动排版，仅用于查看，不会修改原文件。}"
+                   FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+    <Panel Grid.Row="1">
       <Image Source="{Binding Image}" Stretch="Uniform" Margin="12"
              automation:AutomationProperties.Name="{loc:Tr 预览图片}"
              IsVisible="{Binding ShowPlainImage}" />
@@ -90,7 +99,7 @@
       </Border>
     </Panel>
 
-    <Border Grid.Row="1" IsVisible="{Binding HasPdf}" Padding="10,7"
+    <Border Grid.Row="2" IsVisible="{Binding HasPdf}" Padding="10,7"
             Background="{DynamicResource SurfaceAltBrush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto" ColumnSpacing="7">

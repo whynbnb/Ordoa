@@ -799,6 +799,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         _groupBy = settings.GroupBy;
         _showPreviewPanel = settings.ShowPreviewPanel;
         _previewPanelPlacementIndex = settings.PreviewPanelPlacement == PreviewPanelPlacement.Bottom ? 1 : 0;
+        _autoFormatPreview = settings.PreviewAutoFormat;
         _searchDepth = settings.SearchDepth;
         _maxSearchResults = settings.MaxSearchResults;
         _searchIndexEnabled = settings.SearchIndexEnabled;
@@ -1225,6 +1226,8 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _showPreviewPanel;
+    [ObservableProperty]
+    private bool _autoFormatPreview;
 
     [ObservableProperty]
     private int _previewPanelPlacementIndex;
@@ -1660,6 +1663,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         settings.ListDensity = ListDensity;
         settings.GroupBy = GroupBy;
         settings.ShowPreviewPanel = ShowPreviewPanel;
+        settings.PreviewAutoFormat = AutoFormatPreview;
         settings.PreviewPanelPlacement = PreviewPanelPlacementIndex == 1
             ? PreviewPanelPlacement.Bottom
             : PreviewPanelPlacement.Right;
@@ -1825,6 +1829,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         ListDensity = defaults.ListDensity;
         GroupBy = defaults.GroupBy;
         ShowPreviewPanel = defaults.ShowPreviewPanel;
+        AutoFormatPreview = defaults.PreviewAutoFormat;
         PreviewPanelPlacementIndex = defaults.PreviewPanelPlacement == PreviewPanelPlacement.Bottom ? 1 : 0;
         SearchDepth = defaults.SearchDepth;
         MaxSearchResults = defaults.MaxSearchResults;

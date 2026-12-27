@@ -26,6 +26,7 @@ public sealed class JsonFileTests
                 ShowTagsColumn = true,
                 PreviewWordWrap = true,
                 PreviewLineNumbers = false,
+                PreviewAutoFormat = true,
                 ContextMenuTopLevelAdvancedItems = ["tools", "pasteLink"],
                 WindowsShellIntegrationEnabled = true,
                 MacFinderServiceEnabled = true,
@@ -97,6 +98,7 @@ public sealed class JsonFileTests
             Assert.True(loaded.ShowTagsColumn);
             Assert.True(loaded.PreviewWordWrap);
             Assert.False(loaded.PreviewLineNumbers);
+            Assert.True(loaded.PreviewAutoFormat);
             Assert.Equal(["tools", "pasteLink"], loaded.ContextMenuTopLevelAdvancedItems);
             Assert.True(loaded.WindowsShellIntegrationEnabled);
             Assert.True(loaded.MacFinderServiceEnabled);

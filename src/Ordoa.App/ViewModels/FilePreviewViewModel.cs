@@ -22,6 +22,10 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     private string? _pdfLocalPath;
     private PaneViewModel? _pane;
     private FileItemViewModel? _item;
+    private CodePreview? _sourceCode;
+    private string? _sourceText;
+    private string _sourceExtension = string.Empty;
+    private PreviewKind _sourceKind = PreviewKind.Loading;
     private static readonly StringComparer PathComparer = OperatingSystem.IsLinux()
         ? StringComparer.Ordinal
         : StringComparer.OrdinalIgnoreCase;
@@ -31,6 +35,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         _services = services;
         WordWrap = services.Settings.Current.PreviewWordWrap;
         ShowLineNumbers = services.Settings.Current.PreviewLineNumbers;
+        AutoFormatPreview = services.Settings.Current.PreviewAutoFormat;
         services.Settings.Changed += OnSettingsChanged;
     }
 
@@ -54,6 +59,9 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         var lineNumbers = _services.Settings.Current.PreviewLineNumbers;
         if (ShowLineNumbers != lineNumbers)
             ShowLineNumbers = lineNumbers;
+        var autoFormat = _services.Settings.Current.PreviewAutoFormat;
+        if (AutoFormatPreview != autoFormat)
+            AutoFormatPreview = autoFormat;
     }
 
 
@@ -203,7 +211,16 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _showLineNumbers = true;
 
+    [ObservableProperty]
+    private bool _autoFormatPreview;
+
+    [ObservableProperty]
+    private bool _isFormattedPreview;
+
     public bool CanWrap => HasCode || HasText;
+    public bool CanAutoFormat => _sourceText is not null &&
+        _sourceKind is PreviewKind.Code or PreviewKind.Text &&
+        PreviewFormatter.CanFormat(_sourceExtension);
 
     partial void OnWordWrapChanged(bool value)
     {
@@ -226,6 +243,34 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void ToggleLineNumbers() => ShowLineNumbers = !ShowLineNumbers;
+
+    partial void OnAutoFormatPreviewChanged(bool value)
+    {
+        ApplyPreviewTransform();
+        if (_services.Settings.Current.PreviewAutoFormat == value)
+            return;
+        _services.Settings.Current.PreviewAutoFormat = value;
+        _services.Settings.Save();
+    }
+
+    [RelayCommand]
+    private void ToggleAutoFormat() => AutoFormatPreview = !AutoFormatPreview;
+
+    private void ApplyPreviewTransform()
+    {
+        Code = _sourceCode;
+        PlainTextCode = BuildPlainTextCode(_sourceText);
+        IsFormattedPreview = false;
+        if (!AutoFormatPreview || _sourceText is null || !CanAutoFormat)
+            return;
+        if (!PreviewFormatter.TryFormat(_sourceText, _sourceExtension, out var formatted))
+            return;
+        if (_sourceKind == PreviewKind.Code)
+            Code = SyntaxHighlighter.Highlight(formatted, _sourceExtension);
+        else
+            PlainTextCode = BuildPlainTextCode(formatted);
+        IsFormattedPreview = true;
+    }
 
     public bool HasImage => Image is not null;
     public bool ShowPlainImage => HasImage && !HasPdf;
@@ -295,6 +340,12 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         IsOpen = false;
         _pane = null;
         _item = null;
+        _sourceCode = null;
+        _sourceText = null;
+        _sourceExtension = string.Empty;
+        _sourceKind = PreviewKind.Loading;
+        IsFormattedPreview = false;
+        OnPropertyChanged(nameof(CanAutoFormat));
         Title = string.Empty;
         Subtitle = string.Empty;
         PathText = string.Empty;
@@ -335,6 +386,12 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
         IsLoading = true;
         Error = null;
         Notice = null;
+        _sourceCode = null;
+        _sourceText = null;
+        _sourceExtension = string.Empty;
+        _sourceKind = PreviewKind.Loading;
+        IsFormattedPreview = false;
+        OnPropertyChanged(nameof(CanAutoFormat));
         Kind = PreviewKind.Loading;
         ReplaceImage(null);
         Text = null;
@@ -374,11 +431,17 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
             Kind = content.Kind;
             ReplaceImage(content.Image);
             Text = content.Text;
-            PlainTextCode = BuildPlainTextCode(content.Text);
             Rows = content.Rows ?? [];
             MarkdownBlocks = content.Markdown ?? [];
-            Code = content.Code;
             Csv = content.Table;
+            _sourceKind = content.Kind;
+            _sourceExtension = item.Extension;
+            _sourceCode = content.Code;
+            _sourceText = content.Kind == PreviewKind.Code
+                ? content.Code?.PlainText
+                : content.Text;
+            OnPropertyChanged(nameof(CanAutoFormat));
+            ApplyPreviewTransform();
             _pdfLocalPath = content.PdfLocalPath;
             PdfPageCount = content.PdfPageCount;
             PdfPage = content.PdfPage;

@@ -442,7 +442,7 @@
         <Grid RowDefinitions="Auto,*,Auto">
           <Border Grid.Row="0" Padding="18,12,12,11" BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
               <Path Data="{Binding Preview.Icon}" Width="22" Height="22" Stretch="Uniform"
                     Fill="{Binding Preview.IconBrush}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Spacing="2">
@@ -463,12 +463,19 @@
                 <Path Data="{StaticResource IconLineNumbers}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
-              <Button Grid.Column="4" Classes="tool" Width="28" Height="28"
+              <Button Grid.Column="4" Classes="tool" Classes.toggled="{Binding Preview.AutoFormatPreview}"
+                      Width="28" Height="28" Command="{Binding Preview.ToggleAutoFormatCommand}"
+                      IsVisible="{Binding Preview.CanAutoFormat}"
+                      ToolTip.Tip="{loc:Tr 自动格式化预览（不修改原文件）}">
+                <Path Data="{StaticResource IconFormat}" Width="14" Height="14" Stretch="Uniform"
+                      Fill="{DynamicResource TextSecondaryBrush}" />
+              </Button>
+              <Button Grid.Column="5" Classes="tool" Width="28" Height="28"
                       Click="OnPreviewOpenClick" ToolTip.Tip="{loc:Tr 打开}">
                 <Path Data="{StaticResource IconOpenExternal}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
-              <Button Grid.Column="5" Classes="tool" Width="28" Height="28"
+              <Button Grid.Column="6" Classes="tool" Width="28" Height="28"
                       Click="OnPreviewCloseClick" ToolTip.Tip="{loc:Tr 关闭预览}">
                 <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
