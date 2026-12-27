@@ -80,6 +80,11 @@ public sealed record CsvTable(
 /// </summary>
 public static class MarkdownPreviewParser
 {
+    public const int MaxPreviewCharacters = 128 * 1024;
+    private const int MaxBlocks = 500;
+    private const int MaxTableRows = 200;
+    private const int MaxTableColumns = 64;
+
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UsePipeTables()
         .UseEmphasisExtras()
@@ -93,16 +98,22 @@ public static class MarkdownPreviewParser
         if (string.IsNullOrWhiteSpace(markdown))
             return [];
 
+        if (markdown.Length > MaxPreviewCharacters)
+            markdown = markdown[..MaxPreviewCharacters];
         var document = Markdown.Parse(markdown, Pipeline);
         var blocks = new List<MarkdownBlock>();
-        ConvertBlocks(document, blocks);
+        var remaining = MaxBlocks;
+        ConvertBlocks(document, blocks, ref remaining);
         return blocks;
     }
 
-    private static void ConvertBlocks(ContainerBlock container, List<MarkdownBlock> target)
+    private static void ConvertBlocks(ContainerBlock container, List<MarkdownBlock> target, ref int remaining)
     {
         foreach (var block in container)
         {
+            if (remaining <= 0)
+                return;
+            remaining--;
             switch (block)
             {
                 case HeadingBlock heading:
@@ -121,7 +132,7 @@ public static class MarkdownPreviewParser
                     foreach (var item in list.OfType<ListItemBlock>())
                     {
                         var children = new List<MarkdownBlock>();
-                        ConvertBlocks(item, children);
+                        ConvertBlocks(item, children, ref remaining);
                         items.Add(new MarkdownBlock(MarkdownBlockKind.ListItem, Children: children));
                     }
                     target.Add(new MarkdownBlock(MarkdownBlockKind.List, Children: items, Ordered: list.IsOrdered,
@@ -132,7 +143,7 @@ public static class MarkdownPreviewParser
 
                 case QuoteBlock quote:
                     var quoteChildren = new List<MarkdownBlock>();
-                    ConvertBlocks(quote, quoteChildren);
+                    ConvertBlocks(quote, quoteChildren, ref remaining);
                     target.Add(new MarkdownBlock(MarkdownBlockKind.Quote, Children: quoteChildren));
                     break;
 
@@ -178,9 +189,13 @@ public static class MarkdownPreviewParser
         var rows = new List<IReadOnlyList<string>>();
         foreach (var row in table.OfType<TableRow>())
         {
+            if (rows.Count >= MaxTableRows && !(row.IsHeader && headers.Count == 0))
+                break;
             var cells = new List<string>();
             foreach (var cell in row.OfType<TableCell>())
             {
+                if (cells.Count >= MaxTableColumns)
+                    break;
                 var builder = new StringBuilder();
                 foreach (var block in cell)
                 {
@@ -198,7 +213,7 @@ public static class MarkdownPreviewParser
             }
 
             if (row.IsHeader && headers.Count == 0)
-                headers.AddRange(cells);
+                headers.AddRange(cells.Take(MaxTableColumns));
             else
                 rows.Add(cells);
         }

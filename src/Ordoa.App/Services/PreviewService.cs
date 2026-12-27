@@ -75,10 +75,12 @@ public sealed class PreviewService
 {
     private const int MaxImageDimension = 2048;
     private const long MaxImageBytes = 128L * 1024 * 1024;
+    private const long MaxLocalImageFallbackBytes = 64L * 1024 * 1024;
     private const int MaxTextBytes = 512 * 1024;
     private const int MaxRows = 200;
     private const int MaxHexBytes = 512;
 
+    private readonly SemaphoreSlim _loadGate = new(1, 1);
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     /// <summary>Removes cached remote preview downloads left behind by older sessions.</summary>
@@ -113,6 +115,24 @@ public sealed class PreviewService
         string? ffmpegPath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // Decode only one preview at a time. Rapid selection changes and the
+        // persistent preview panel can otherwise stack several multi-megabyte
+        // image decodes in memory at once while older requests wind down.
+        await _loadGate.WaitAsync(cancellationToken).ConfigureAwait(true);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return await LoadCoreAsync(fileSystem, entry, ffmpegPath, cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            _loadGate.Release();
+        }
+    }
+
+    private async Task<PreviewContent> LoadCoreAsync(IFileSystem fileSystem, FileEntry entry,
+        string? ffmpegPath, CancellationToken cancellationToken)
+    {
         var details = BuildBaseDetails(fileSystem, entry);
 
         if (entry.IsDirectory)
@@ -225,29 +245,62 @@ public sealed class PreviewService
         Bitmap? bitmap = null;
         ImageDecodeInfo? info = null;
         string? notice = null;
-        byte[] bytes = [];
 
-        try
+        // Local images are decoded directly from disk through Skia's codec
+        // rather than buffering the whole encoded file in a managed byte[]
+        // first. This keeps peak memory to the scaled output bitmap.
+        if (localPath is not null)
         {
-            bytes = await ReadLimitedAsync(fileSystem, entry, (int)MaxImageBytes, cancellationToken).ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Log.Warn($"读取图片失败: {entry.Path}", ex);
-        }
-
-        if (bytes.Length > 0)
-            bitmap = await DecodeBytesAsync(bytes, result => info = result, cancellationToken).ConfigureAwait(true);
-
-        if (bitmap is null && localPath is not null)
-        {
-            var decoded = await FfmpegTool.ExtractFrameAsync(localPath, ffmpegPath, null, cancellationToken)
-                .ConfigureAwait(true);
-            if (decoded is { Length: > 0 })
+            var local = await DecodeLocalImageAsync(localPath, cancellationToken).ConfigureAwait(true);
+            if (local is not null)
             {
-                bitmap = DecodeWithAvalonia(decoded, out info);
-                if (bitmap is not null)
-                    notice = L10n.T("此图片由 ffmpeg 解码。");
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    bitmap = ToAvaloniaBitmap(local.Bitmap);
+                    info = local.Info;
+                }
+                finally
+                {
+                    local.Bitmap.Dispose();
+                }
+            }
+        }
+
+        if (bitmap is null)
+        {
+            byte[] bytes = [];
+            var readLimit = localPath is null
+                ? (int)MaxImageBytes
+                : (int)Math.Min(MaxImageBytes, MaxLocalImageFallbackBytes);
+            if (localPath is null || entry.Size <= MaxLocalImageFallbackBytes)
+            {
+                try
+                {
+                    bytes = await ReadLimitedAsync(fileSystem, entry, readLimit, cancellationToken)
+                        .ConfigureAwait(true);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Log.Warn($"读取图片失败: {entry.Path}", ex);
+                }
+            }
+
+            if (bytes.Length > 0)
+                bitmap = await DecodeBytesAsync(bytes, result => info = result, cancellationToken)
+                    .ConfigureAwait(true);
+
+            if (bitmap is null && localPath is not null)
+            {
+                var decoded = await FfmpegTool.ExtractFrameAsync(localPath, ffmpegPath, null, cancellationToken)
+                    .ConfigureAwait(true);
+                if (decoded is { Length: > 0 })
+                {
+                    bitmap = await DecodeBytesAsync(decoded, result => info = result, cancellationToken)
+                        .ConfigureAwait(true);
+                    if (bitmap is not null)
+                        notice = L10n.T("此图片由 ffmpeg 解码。");
+                }
             }
         }
 
@@ -299,7 +352,7 @@ public sealed class PreviewService
                 .ConfigureAwait(true);
             if (frame is { Length: > 0 })
             {
-                thumbnail = DecodeWithAvalonia(frame, out _);
+                thumbnail = await DecodeBytesAsync(frame, _ => { }, cancellationToken).ConfigureAwait(true);
                 if (thumbnail is not null)
                     details.Add(new PreviewDetail(L10n.T("缩略图"), L10n.T("ffmpeg 第 1 帧")));
             }
@@ -387,9 +440,16 @@ public sealed class PreviewService
         var skia = await Task.Run(() => DecodeWithSkia(bytes), cancellationToken).ConfigureAwait(true);
         if (skia is not null)
         {
-            bitmap = ToAvaloniaBitmap(skia.Bitmap);
-            setInfo(skia.Info);
-            skia.Bitmap.Dispose();
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                bitmap = ToAvaloniaBitmap(skia.Bitmap);
+                setInfo(skia.Info);
+            }
+            finally
+            {
+                skia.Bitmap.Dispose();
+            }
         }
 
         if (bitmap is null)
@@ -397,14 +457,22 @@ public sealed class PreviewService
             var simd = await Task.Run(() => DecodeWithSimd(bytes), cancellationToken).ConfigureAwait(true);
             if (simd is not null)
             {
-                bitmap = ToAvaloniaBitmap(simd.Bitmap);
-                setInfo(simd.Info);
-                simd.Bitmap.Dispose();
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    bitmap = ToAvaloniaBitmap(simd.Bitmap);
+                    setInfo(simd.Info);
+                }
+                finally
+                {
+                    simd.Bitmap.Dispose();
+                }
             }
         }
 
         if (bitmap is null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             bitmap = DecodeWithAvalonia(bytes, out var info);
             setInfo(info);
         }
@@ -437,7 +505,13 @@ public sealed class PreviewService
 
         if (MimeTypes.IsMarkdown(entry.Extension))
         {
-            var markdown = MarkdownPreviewParser.Parse(read.Text);
+            var markdownText = read.Text;
+            if (markdownText.Length > MarkdownPreviewParser.MaxPreviewCharacters)
+            {
+                markdownText = markdownText[..MarkdownPreviewParser.MaxPreviewCharacters];
+                notice = JoinNotice(notice, L10n.T("Markdown 内容较大，仅渲染前面部分。"));
+            }
+            var markdown = MarkdownPreviewParser.Parse(markdownText);
             return new PreviewContent(PreviewKind.Markdown, Markdown: markdown, Notice: notice, Details: details);
         }
 
@@ -647,6 +721,26 @@ public sealed class PreviewService
         CancellationToken cancellationToken)
     {
         await using var stream = await fileSystem.OpenReadAsync(entry.Path, cancellationToken).ConfigureAwait(true);
+        if (stream.CanSeek)
+        {
+            var remaining = Math.Max(0, stream.Length - stream.Position);
+            var count = (int)Math.Min(limit, remaining);
+            if (count <= 0)
+                return [];
+
+            var exact = new byte[count];
+            var total = 0;
+            while (total < count)
+            {
+                var read = await stream.ReadAsync(exact.AsMemory(total, count - total), cancellationToken)
+                    .ConfigureAwait(true);
+                if (read == 0)
+                    break;
+                total += read;
+            }
+            return total == count ? exact : exact[..total];
+        }
+
         using var memory = new MemoryStream();
         var buffer = new byte[81920];
         while (memory.Length < limit)
@@ -990,12 +1084,34 @@ public sealed class PreviewService
     private static string JoinNotice(string? first, string second)
         => string.IsNullOrWhiteSpace(first) ? second : $"{first} {second}";
 
+    private static Task<SkiaDecodeResult?> DecodeLocalImageAsync(string path, CancellationToken cancellationToken)
+        => Task.Run(() =>
+        {
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite,
+                    128 * 1024, FileOptions.SequentialScan);
+                var bitmap = DecodeSkiaBitmap(stream, out var info);
+                return bitmap is null ? null : new SkiaDecodeResult(bitmap, info);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Log.Warn($"读取本地图片失败: {path}", ex);
+                return null;
+            }
+        }, cancellationToken);
+
     private static SKBitmap? DecodeSkiaBitmap(byte[] bytes, out ImageDecodeInfo? info)
+    {
+        using var stream = new MemoryStream(bytes, writable: false);
+        return DecodeSkiaBitmap(stream, out info);
+    }
+
+    private static SKBitmap? DecodeSkiaBitmap(Stream stream, out ImageDecodeInfo? info)
     {
         info = null;
         try
         {
-            using var stream = new MemoryStream(bytes, writable: false);
             using var codec = SKCodec.Create(stream);
             if (codec is null)
                 return null;
@@ -1004,10 +1120,30 @@ public sealed class PreviewService
             if (source.Width <= 0 || source.Height <= 0)
                 return null;
 
+            var origin = codec.EncodedOrigin;
+            var format = codec.EncodedFormat.ToString();
+            var frameCount = codec.FrameCount;
             var scale = Math.Min(1f, (float)MaxImageDimension / Math.Max(source.Width, source.Height));
             var scaled = codec.GetScaledDimensions(scale);
             var targetWidth = Math.Max(1, scaled.Width);
             var targetHeight = Math.Max(1, scaled.Height);
+            if ((targetWidth > MaxImageDimension || targetHeight > MaxImageDimension) ||
+                (scale < 1f && targetWidth >= source.Width && targetHeight >= source.Height))
+            {
+                // The codec did not provide a scaled decode target. Avoid
+                // allocating an enormous full-size buffer for very large
+                // images; the caller can fall back to ffmpeg/other decoders.
+                if ((long)source.Width * source.Height > 64_000_000)
+                    return null;
+            }
+            if (targetWidth > MaxImageDimension || targetHeight > MaxImageDimension)
+            {
+                var limit = Math.Min((double)MaxImageDimension / targetWidth,
+                    (double)MaxImageDimension / targetHeight);
+                targetWidth = Math.Max(1, (int)Math.Floor(targetWidth * limit));
+                targetHeight = Math.Max(1, (int)Math.Floor(targetHeight * limit));
+            }
+
             var decodeInfo = new SKImageInfo(targetWidth, targetHeight, SKColorType.Bgra8888,
                 SKAlphaType.Premul);
             var decoded = new SKBitmap(decodeInfo);
@@ -1018,14 +1154,10 @@ public sealed class PreviewService
                 return null;
             }
 
-            var oriented = Orient(decoded, codec.EncodedOrigin);
-            decoded.Dispose();
-            var fitted = ScaleToFit(oriented, MaxImageDimension);
-            oriented.Dispose();
-
-            info = new ImageDecodeInfo(source.Width, source.Height, codec.EncodedFormat.ToString(),
-                codec.FrameCount, codec.EncodedOrigin == SKEncodedOrigin.TopLeft ? null : codec.EncodedOrigin.ToString());
-            return fitted;
+            var final = FinalizeBitmap(decoded, origin, MaxImageDimension);
+            info = new ImageDecodeInfo(source.Width, source.Height, format, frameCount,
+                origin == SKEncodedOrigin.TopLeft ? null : origin.ToString());
+            return final;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1053,7 +1185,7 @@ public sealed class PreviewService
 
             // SimdCodecs decodes at full size before we can downscale. Reject
             // huge pixel buffers and let the Skia path decode at a scaled size.
-            const long maxSimdBytes = 64L * 1024 * 1024;
+            const long maxSimdBytes = 32L * 1024 * 1024;
             if ((long)info.Width * info.Height * 4 > maxSimdBytes)
                 return null;
 
@@ -1064,17 +1196,21 @@ public sealed class PreviewService
 
             var sourceInfo = new SKImageInfo(info.Width, info.Height, SKColorType.Bgra8888,
                 SKAlphaType.Unpremul);
-            var source = new SKBitmap(sourceInfo);
-            Marshal.Copy(pixels, 0, source.GetPixels(), pixels.Length);
-            var oriented = Orient(source, ToSkiaOrigin(info.Orientation));
-            source.Dispose();
-            var fitted = ScaleToFit(oriented, MaxImageDimension);
-            oriented.Dispose();
-
-            return new SimdDecodeResult(fitted, new ImageDecodeInfo(
-                info.Width, info.Height, info.Format.ToString(), info.FrameCount,
-                info.Orientation == ImageOrientation.Normal ? null : info.Orientation.ToString(),
-                info.BitDepth));
+            SKBitmap? source = new SKBitmap(sourceInfo);
+            try
+            {
+                Marshal.Copy(pixels, 0, source.GetPixels(), pixels.Length);
+                var final = FinalizeBitmap(source, ToSkiaOrigin(info.Orientation), MaxImageDimension);
+                source = null;
+                return new SimdDecodeResult(final, new ImageDecodeInfo(
+                    info.Width, info.Height, info.Format.ToString(), info.FrameCount,
+                    info.Orientation == ImageOrientation.Normal ? null : info.Orientation.ToString(),
+                    info.BitDepth));
+            }
+            finally
+            {
+                source?.Dispose();
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -1083,18 +1219,61 @@ public sealed class PreviewService
         }
     }
 
+    private static SKBitmap FinalizeBitmap(SKBitmap decoded, SKEncodedOrigin origin, int maxDimension)
+    {
+        var current = decoded;
+        if (origin != SKEncodedOrigin.TopLeft)
+        {
+            var oriented = Orient(current, origin);
+            current.Dispose();
+            current = oriented;
+        }
+        if (current.Width > maxDimension || current.Height > maxDimension)
+        {
+            var fitted = ScaleToFit(current, maxDimension);
+            current.Dispose();
+            current = fitted;
+        }
+        return current;
+    }
+
     private static Bitmap? DecodeWithAvalonia(byte[] bytes, out ImageDecodeInfo? info)
     {
         info = null;
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
-            var bitmap = Bitmap.DecodeToWidth(stream, MaxImageDimension);
-            if (bitmap is null)
-                return null;
-            info = new ImageDecodeInfo(bitmap.PixelSize.Width, bitmap.PixelSize.Height, "Avalonia",
-                1, null);
-            return bitmap;
+            var targetWidth = MaxImageDimension;
+            ImageDecodeInfo? sourceInfo = null;
+            var probe = SKCodec.Create(stream);
+            try
+            {
+                if (probe is not null)
+                {
+                    var source = probe.Info;
+                    if (source.Width <= 0 || source.Height <= 0 ||
+                        (long)source.Width * source.Height > 64_000_000)
+                        return null;
+                    var scale = Math.Min(1d,
+                        (double)MaxImageDimension / Math.Max(source.Width, source.Height));
+                    targetWidth = Math.Max(1, (int)Math.Floor(source.Width * scale));
+                    sourceInfo = new ImageDecodeInfo(source.Width, source.Height,
+                        probe.EncodedFormat.ToString(), probe.FrameCount,
+                        probe.EncodedOrigin == SKEncodedOrigin.TopLeft ? null : probe.EncodedOrigin.ToString());
+                    stream.Position = 0;
+                }
+
+                var bitmap = Bitmap.DecodeToWidth(stream, targetWidth);
+                if (bitmap is null)
+                    return null;
+                info = sourceInfo ?? new ImageDecodeInfo(bitmap.PixelSize.Width, bitmap.PixelSize.Height,
+                    "Avalonia", 1, null);
+                return bitmap;
+            }
+            finally
+            {
+                probe?.Dispose();
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

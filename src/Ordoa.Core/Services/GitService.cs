@@ -133,13 +133,136 @@ public sealed class GitRepositoryStatus
     public IReadOnlySet<string> TrackedDirectories { get; init; } =
         new HashSet<string>(StringComparer.Ordinal);
 
-    public int ChangedCount => Files.Count;
-    public int StagedCount => Files.Count(file => file.IsStaged);
-    public int UnstagedCount => Files.Count(file => file.IsUnstaged);
-    public int UntrackedCount => Files.Count(file => file.IsUntracked);
-    public int ConflictedCount => Files.Count(file => file.IsConflicted);
-    public bool IsClean => Files.Count == 0;
+    public int CachedChangedCount { get; init; } = -1;
+    public int CachedStagedCount { get; init; } = -1;
+    public int CachedUnstagedCount { get; init; } = -1;
+    public int CachedUntrackedCount { get; init; } = -1;
+    public int CachedConflictedCount { get; init; } = -1;
+    public bool IsFiltered { get; init; }
+
+    public int ChangedCount => CachedChangedCount >= 0 ? CachedChangedCount : Files.Count;
+    public int StagedCount => CachedStagedCount >= 0 ? CachedStagedCount : Files.Count(file => file.IsStaged);
+    public int UnstagedCount => CachedUnstagedCount >= 0 ? CachedUnstagedCount : Files.Count(file => file.IsUnstaged);
+    public int UntrackedCount => CachedUntrackedCount >= 0 ? CachedUntrackedCount : Files.Count(file => file.IsUntracked);
+    public int ConflictedCount => CachedConflictedCount >= 0 ? CachedConflictedCount : Files.Count(file => file.IsConflicted);
+    public bool IsClean => ChangedCount == 0;
     public string BranchLabel => IsDetached || string.IsNullOrEmpty(Branch) ? L10n.T("游离 HEAD") : Branch;
+
+    /// <summary>
+    /// Keeps only status entries that belong to the currently displayed rows.
+    /// Large repositories otherwise retain every tracked/changed path for each
+    /// open pane even though only one directory is visible.
+    /// </summary>
+    public GitRepositoryStatus FilterToPaths(IEnumerable<string> displayPaths)
+    {
+        if (IsFiltered)
+            return this;
+        var estimated = Files.Count + FilesByPath.Count + ChangedDirectories.Count +
+                        TrackedPaths.Count + TrackedDirectories.Count + IgnoredPaths.Count +
+                        IgnoredDirectories.Count + SubmodulePaths.Count;
+        if (estimated <= 1024)
+            return this;
+
+        var comparer = OperatingSystem.IsLinux()
+            ? StringComparer.Ordinal
+            : StringComparer.OrdinalIgnoreCase;
+        var keep = new HashSet<string>(comparer);
+        foreach (var path in displayPaths)
+        {
+            if (!string.IsNullOrEmpty(path))
+                keep.Add(TrimPath(path));
+        }
+
+        var files = Files.Where(file => keep.Contains(TrimPath(file.FullPath))).ToList();
+        var byPath = new Dictionary<string, GitFileChange>(comparer);
+        foreach (var pair in FilesByPath)
+        {
+            if (keep.Contains(TrimPath(pair.Key)))
+                byPath[pair.Key] = pair.Value;
+        }
+
+        HashSet<string> Filter(IReadOnlySet<string> source)
+        {
+            var result = new HashSet<string>(comparer);
+            foreach (var value in source)
+            {
+                if (keep.Contains(TrimPath(value)))
+                    result.Add(value);
+            }
+            return result;
+        }
+
+        var ignoredDirectories = new HashSet<string>(comparer);
+        foreach (var path in keep)
+        {
+            var current = path;
+            while (!string.IsNullOrEmpty(current))
+            {
+                var trimmed = TrimPath(current);
+                if (IgnoredDirectories.Contains(trimmed))
+                    ignoredDirectories.Add(trimmed);
+                var parent = Path.GetDirectoryName(current);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal))
+                    break;
+                current = parent;
+            }
+        }
+
+        return new GitRepositoryStatus
+        {
+            Root = Root,
+            Branch = Branch,
+            Upstream = Upstream,
+            IsDetached = IsDetached,
+            Ahead = Ahead,
+            Behind = Behind,
+            Files = files,
+            FilesByPath = byPath,
+            ChangedDirectories = Filter(ChangedDirectories),
+            TrackedPaths = Filter(TrackedPaths),
+            TrackedDirectories = Filter(TrackedDirectories),
+            IgnoredPaths = Filter(IgnoredPaths),
+            IgnoredDirectories = ignoredDirectories,
+            SubmodulePaths = Filter(SubmodulePaths),
+            CachedChangedCount = ChangedCount,
+            CachedStagedCount = StagedCount,
+            CachedUnstagedCount = UnstagedCount,
+            CachedUntrackedCount = UntrackedCount,
+            CachedConflictedCount = ConflictedCount,
+            IsFiltered = true,
+        };
+    }
+
+    /// <summary>True when this filtered status contains information for the file path.</summary>
+    public bool CoversFile(string path)
+    {
+        if (!IsFiltered)
+            return true;
+        var trimmed = TrimPath(path);
+        if (FilesByPath.ContainsKey(trimmed) || TrackedPaths.Contains(trimmed) ||
+            IgnoredPaths.Contains(trimmed) || SubmodulePaths.Contains(trimmed))
+            return true;
+        foreach (var directory in IgnoredDirectories)
+        {
+            if (IsUnderOrEqual(trimmed, directory))
+                return true;
+        }
+        return false;
+    }
+
+    private static string TrimPath(string path)
+        => Path.TrimEndingDirectorySeparator(path);
+
+    private static bool IsUnderOrEqual(string path, string directory)
+    {
+        var comparison = OperatingSystem.IsLinux()
+            ? StringComparison.Ordinal
+            : StringComparison.OrdinalIgnoreCase;
+        var normalized = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var prefix = normalized + Path.DirectorySeparatorChar;
+        return string.Equals(path, normalized, comparison) ||
+               path.StartsWith(prefix, comparison);
+    }
 }
 
 /// <summary>Read-only git integration backed by the git executable.</summary>

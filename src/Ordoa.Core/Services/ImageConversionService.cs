@@ -56,12 +56,30 @@ public static class ImageConversionService
             using var input = new SKFileStream(sourcePath);
             using var codec = SKCodec.Create(input)
                 ?? throw new InvalidOperationException(L10n.T("无法读取图片"));
-            using var bitmap = new SKBitmap(codec.Info);
+            var maxDimension = Math.Max(0, options.MaxDimension);
+            var sourceInfo = codec.Info;
+            var targetInfo = sourceInfo;
+            if (maxDimension > 0)
+            {
+                var decodeScale = Math.Min(1f,
+                    (float)maxDimension / Math.Max(sourceInfo.Width, sourceInfo.Height));
+                if (decodeScale < 1f)
+                {
+                    var scaled = codec.GetScaledDimensions(decodeScale);
+                    if (scaled.Width > 0 && scaled.Height > 0 &&
+                        scaled.Width < sourceInfo.Width && scaled.Height < sourceInfo.Height)
+                    {
+                        targetInfo = new SKImageInfo(scaled.Width, scaled.Height,
+                            sourceInfo.ColorType, sourceInfo.AlphaType);
+                    }
+                }
+            }
+            using var bitmap = new SKBitmap(targetInfo);
             var result = codec.GetPixels(bitmap.Info, bitmap.GetPixels());
             if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
                 throw new InvalidOperationException(L10n.T("无法解码图片"));
+            cancellationToken.ThrowIfCancellationRequested();
 
-            var maxDimension = Math.Max(0, options.MaxDimension);
             SKBitmap? oriented = null;
             SKBitmap? resized = null;
             try

@@ -92,24 +92,28 @@ public static class SyntaxHighlighter
     private static CodePreview HighlightPlain(string text, string extension)
     {
         var lines = new List<CodeLine>();
-        var plain = new StringBuilder(Math.Min(text.Length, MaxCharacters));
         var truncated = false;
+        var characters = 0;
         using var reader = new StringReader(text);
         var number = 1;
         while (reader.ReadLine() is { } raw)
         {
-            if (lines.Count >= MaxLines || plain.Length >= MaxCharacters)
+            if (lines.Count >= MaxLines || characters >= MaxCharacters)
             {
                 truncated = true;
                 break;
             }
 
             lines.Add(new CodeLine(number++, raw, [new CodeSpan(raw, CodeTokenKind.Text)]));
-            plain.Append(raw).Append('\n');
+            characters += raw.Length + 1;
         }
 
-        return new CodePreview(lines, LanguageName(LanguageOf(extension)), truncated,
-            plain.ToString().TrimEnd('\n'));
+        // Reuse the original string when nothing was cut off; large files would
+        // otherwise keep a second full copy alive for the preview lifetime.
+        var plain = truncated
+            ? string.Join('\n', lines.Select(line => line.Raw))
+            : text.TrimEnd('\n');
+        return new CodePreview(lines, LanguageName(LanguageOf(extension)), truncated, plain);
     }
 
     public static string LanguageName(string extension) => LanguageName(LanguageOf(extension));

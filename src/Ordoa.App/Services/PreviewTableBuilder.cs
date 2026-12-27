@@ -11,6 +11,9 @@ namespace Ordoa.App.Services;
 /// <summary>Builds lightweight table controls for Markdown and CSV previews.</summary>
 public static class PreviewTableBuilder
 {
+    private const int MaxColumns = 64;
+    private const int MaxRows = 200;
+
     public static Control Build(MarkdownTable table)
         => Build(table.Headers, table.Rows, headerRow: true);
 
@@ -20,14 +23,16 @@ public static class PreviewTableBuilder
     private static Control Build(IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows,
         bool headerRow)
     {
-        var columns = Math.Max(headers.Count, rows.Count == 0 ? 0 : rows.Max(row => row.Count));
+        var rowCount = Math.Min(rows.Count, MaxRows);
+        var columns = Math.Min(MaxColumns,
+            Math.Max(headers.Count, rowCount == 0 ? 0 : rows.Take(rowCount).Max(row => row.Count)));
         if (columns == 0)
             return new TextBlock { Text = "—" };
 
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("Auto", columns))),
-            RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", rows.Count + 1))),
+            RowDefinitions = new RowDefinitions(string.Join(",", Enumerable.Repeat("Auto", rowCount + 1))),
         };
 
         if (headerRow)
@@ -40,7 +45,7 @@ public static class PreviewTableBuilder
         }
 
         var rowOffset = headerRow ? 1 : 0;
-        for (var row = 0; row < rows.Count; row++)
+        for (var row = 0; row < rowCount; row++)
         {
             for (var column = 0; column < columns; column++)
             {

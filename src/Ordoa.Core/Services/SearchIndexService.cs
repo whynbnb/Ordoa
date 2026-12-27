@@ -107,6 +107,12 @@ public sealed class SearchIndexService : IDisposable
             {
                 IsReady = false;
                 StopWatching();
+                lock (_sync)
+                {
+                    CloseDeltaWriter();
+                    _delta.Clear();
+                }
+                EntryCount = 0;
                 StatusText = L10n.T("没有配置索引目录");
                 Changed?.Invoke();
                 return false;
@@ -484,6 +490,10 @@ public sealed class SearchIndexService : IDisposable
             {
                 IsReady = false;
                 CloseDeltaWriter();
+                _delta.Clear();
+                _config = null;
+                _preparedExcludes = [];
+                EntryCount = 0;
             }
             StatusText = L10n.T("索引未启用");
             Changed?.Invoke();

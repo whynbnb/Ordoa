@@ -1,3 +1,4 @@
+using System.Text;
 using Ordoa.Core.Services;
 
 namespace Ordoa.Core.Tests;
@@ -119,4 +120,44 @@ public sealed class PreviewFormatTests
         Assert.Contains(code.Lines[1].Spans, span => span.Kind == CodeTokenKind.Comment);
         Assert.Contains(code.Lines[1].Spans, span => span.Kind == CodeTokenKind.Type);
     }
+    [Fact]
+    public void MarkdownParser_BoundsBlocksAndHugeInput()
+    {
+        var paragraphs = Enumerable.Range(0, 2000)
+            .Select(index => new string('a', 80) + index)
+            .ToArray();
+        var markdown = string.Join("\n\n", paragraphs);
+        Assert.True(markdown.Length > MarkdownPreviewParser.MaxPreviewCharacters);
+
+        var blocks = MarkdownPreviewParser.Parse(markdown);
+        Assert.InRange(blocks.Count, 1, 500);
+    }
+
+    [Fact]
+    public void MarkdownParser_BoundsTableDimensions()
+    {
+        var headers = string.Join(" | ", Enumerable.Range(1, 100).Select(index => $"c{index}"));
+        var divider = string.Join(" | ", Enumerable.Range(1, 100).Select(_ => "---"));
+        var row = string.Join(" | ", Enumerable.Range(1, 100).Select(index => $"v{index}"));
+        var markdown = new StringBuilder()
+            .Append(headers).Append('\n')
+            .Append(divider).Append('\n')
+            .Append(string.Join('\n', Enumerable.Repeat(row, 300)))
+            .ToString();
+
+        var blocks = MarkdownPreviewParser.Parse(markdown);
+        var table = Assert.Single(blocks, block => block.Kind == MarkdownBlockKind.Table).Table;
+        Assert.NotNull(table);
+        Assert.True(table!.Headers.Count <= 64);
+        Assert.True(table.Rows.Count <= 200);
+    }
+
+    [Fact]
+    public void SyntaxHighlighter_LargePlainPreviewReusesSourceText()
+    {
+        var input = new string('x', 70 * 1024);
+        var preview = SyntaxHighlighter.Highlight(input, "json");
+        Assert.Same(input, preview.PlainText);
+    }
+
 }

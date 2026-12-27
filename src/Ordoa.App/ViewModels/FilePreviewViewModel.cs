@@ -581,9 +581,11 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
             if (root is null)
                 return;
 
+            var itemPath = Path.TrimEndingDirectorySeparator(item.Path);
             var status = pane.GitStatus;
             if (item.IsDirectory || status is null || !PathComparer.Equals(
-                    Path.TrimEndingDirectorySeparator(status.Root), root))
+                    Path.TrimEndingDirectorySeparator(status.Root), root) ||
+                !status.CoversFile(itemPath))
             {
                 status = await GitService.GetStatusAsync(item.Path, cancellationToken)
                     .ConfigureAwait(true);
@@ -602,7 +604,6 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
                 return;
 
             GitFileChange? change = null;
-            var itemPath = Path.TrimEndingDirectorySeparator(item.Path);
             status.FilesByPath.TryGetValue(itemPath, out change);
             GitInfo = BuildGitInfo(status, change, commit, item);
         }

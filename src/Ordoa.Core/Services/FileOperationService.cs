@@ -240,12 +240,14 @@ public sealed partial class FileOperationItem : ObservableObject
             FailedTransfers.Add(transfer);
     }
 
+    private const int MaxRetainedFailures = 500;
+
     internal void SetFailures(IReadOnlyList<string> failures)
     {
         lock (_failureSync)
         {
             Failures.Clear();
-            foreach (var failure in failures)
+            foreach (var failure in failures.Take(MaxRetainedFailures))
                 Failures.Add(failure);
         }
     }

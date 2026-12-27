@@ -176,6 +176,8 @@ internal sealed class CodeTextView : Control
     private readonly double _referenceBaseline;
     private readonly List<VisualLine> _visualLines = [];
     private CodePreview? _code;
+    private CodePreview? _layoutCode;
+    private bool _layoutWrap;
     private bool _wordWrap;
     private ScrollViewer? _scrollViewer;
     private double _gutterWidth = 30;
@@ -228,6 +230,7 @@ internal sealed class CodeTextView : Control
     public void SetCode(CodePreview? code)
     {
         _code = code;
+        _layoutCode = null;
         _selectionAnchor = null;
         _selectionFocus = null;
         _selecting = false;
@@ -252,6 +255,8 @@ internal sealed class CodeTextView : Control
         _scrollViewer = this.FindAncestorOfType<ScrollViewer>();
         if (_scrollViewer is not null)
             _scrollViewer.ScrollChanged += OnScrollChanged;
+        if (_code is not null)
+            InvalidateMeasure();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -259,6 +264,8 @@ internal sealed class CodeTextView : Control
         if (_scrollViewer is not null)
             _scrollViewer.ScrollChanged -= OnScrollChanged;
         _scrollViewer = null;
+        _visualLines.Clear();
+        _layoutCode = null;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -271,11 +278,14 @@ internal sealed class CodeTextView : Control
 
         if (_wordWrap && !double.IsInfinity(availableSize.Width) && availableSize.Width > 0)
         {
-            BuildLayout(code, availableSize.Width, wrap: true);
+            if (!ReferenceEquals(_layoutCode, code) || !_layoutWrap ||
+                Math.Abs(_layoutWidth - availableSize.Width) > 0.5)
+                BuildLayout(code, availableSize.Width, wrap: true);
             return new Size(availableSize.Width, _contentHeight);
         }
 
-        BuildLayout(code, 0, wrap: false);
+        if (!ReferenceEquals(_layoutCode, code) || _layoutWrap || _layoutWidth != 0)
+            BuildLayout(code, 0, wrap: false);
         return new Size(_contentWidth, _contentHeight);
     }
 
@@ -469,6 +479,8 @@ internal sealed class CodeTextView : Control
             }
         }
 
+        _layoutCode = code;
+        _layoutWrap = wrap;
         _layoutWidth = layoutWidth;
         _contentWidth = wrap
             ? layoutWidth

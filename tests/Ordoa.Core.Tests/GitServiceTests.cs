@@ -175,4 +175,42 @@ public sealed class GitServiceTests : IDisposable
             return false;
         }
     }
+    [Fact]
+    public void FilterToPathsKeepsOnlyDisplayedPathsAndPreservesCounts()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "repo");
+        var comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        var files = Enumerable.Range(0, 1100).Select(index =>
+        {
+            var path = Path.Combine(root, $"file-{index}.txt");
+            return new GitFileChange(path, $"file-{index}.txt", 'M', '.');
+        }).ToList();
+        var status = new GitRepositoryStatus
+        {
+            Root = root,
+            Branch = "main",
+            Files = files,
+            FilesByPath = files.ToDictionary(file => file.FullPath, file => file, comparer),
+            ChangedDirectories = new HashSet<string>(comparer)
+            {
+                Path.TrimEndingDirectorySeparator(root),
+                Path.Combine(root, "keep"),
+            },
+            TrackedPaths = files.Take(100).Select(file => file.FullPath).ToHashSet(comparer),
+        };
+
+        var keep = Path.Combine(root, "file-0.txt");
+        var filtered = status.FilterToPaths([keep, Path.Combine(root, "keep")]);
+
+        Assert.True(filtered.IsFiltered);
+        Assert.Equal(status.ChangedCount, filtered.ChangedCount);
+        Assert.Equal(status.StagedCount, filtered.StagedCount);
+        Assert.Equal(status.UnstagedCount, filtered.UnstagedCount);
+        Assert.Single(filtered.Files);
+        Assert.True(filtered.FilesByPath.ContainsKey(keep));
+        Assert.False(filtered.FilesByPath.ContainsKey(Path.Combine(root, "file-500.txt")));
+        Assert.True(filtered.CoversFile(keep));
+        Assert.False(filtered.CoversFile(Path.Combine(root, "file-500.txt")));
+    }
+
 }

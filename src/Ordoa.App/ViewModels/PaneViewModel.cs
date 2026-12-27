@@ -23,6 +23,10 @@ internal readonly record struct PaneViewportState(double OffsetX, double OffsetY
 
 public sealed partial class PaneViewModel : ObservableObject, IDisposable
 {
+    private const int MaxHistoryEntries = 100;
+    private const int MaxMillerCachedDirectories = 24;
+    private const int MaxLocalThumbnails = 240;
+    private const int MaxRemoteThumbnails = 64;
     private readonly AppServices _services;
     private readonly List<FileItemViewModel> _entries = [];
     private readonly List<FileItemViewModel> _selected = [];
@@ -56,6 +60,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private bool _lastGitSubmoduleBadges;
     private bool _lastGitDimIgnored;
     private bool _lastGitStatusBar;
+    private bool _lastShowThumbnails;
     private string _wideColumnLayout = "*";
     private string? _appliedFolderViewKey;
     private readonly List<FileListColumn> _columnOrder = [];
@@ -93,6 +98,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         _lastGitSubmoduleBadges = settings.ShowGitSubmoduleBadges;
         _lastGitDimIgnored = settings.DimGitIgnored;
         _lastGitStatusBar = settings.ShowGitStatusBar;
+        _lastShowThumbnails = settings.ShowThumbnails;
         _groupBy = settings.GroupBy;
         _gridThumbnailSize = settings.GridThumbnailSize;
         _listDensity = settings.ListDensity;
@@ -199,6 +205,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             ApplySortAndFilter();
             if (IsGrid)
                 StartThumbnailLoading();
+            else if (previous == ViewKind.Grid)
+                ReleaseThumbnails();
         }
     }
 
@@ -909,7 +917,6 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
     private void ApplyGitStatus(GitRepositoryStatus? status)
     {
-        _gitStatus = status;
         var items = IsTree
             ? VisibleItems
             : IsMiller
@@ -917,6 +924,10 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                 : _entries;
         foreach (var item in items)
             ApplyGitItem(item, status);
+
+        _gitStatus = status is not null && !IsTree && !IsMiller && !IsSearchActive
+            ? status.FilterToPaths(items.Where(item => !item.IsGroupHeader).Select(item => item.Path))
+            : status;
 
         OnPropertyChanged(nameof(GitStatus));
         OnPropertyChanged(nameof(HasGitRepository));
@@ -1106,7 +1117,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             resolved = await ResolveHistoryFileSystemAsync(target).ConfigureAwait(true);
             var current = CaptureHistoryEntry();
             _back.RemoveAt(_back.Count - 1);
-            _forward.Add(current);
+            AddHistoryEntry(_forward, current);
             await NavigateCoreAsync(resolved, target.Path, target).ConfigureAwait(true);
             resolved = null;
         }
@@ -1130,7 +1141,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
             resolved = await ResolveHistoryFileSystemAsync(target).ConfigureAwait(true);
             var current = CaptureHistoryEntry();
             _forward.RemoveAt(_forward.Count - 1);
-            _back.Add(current);
+            AddHistoryEntry(_back, current);
             await NavigateCoreAsync(resolved, target.Path, target).ConfigureAwait(true);
             resolved = null;
         }
@@ -1254,13 +1265,20 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
         if (addHistory)
         {
-            _back.Add(CaptureHistoryEntry());
+            AddHistoryEntry(_back, CaptureHistoryEntry());
             _forward.Clear();
             OnPropertyChanged(nameof(CanGoBack));
             OnPropertyChanged(nameof(CanGoForward));
         }
 
         await NavigateCoreAsync(fileSystem, path).ConfigureAwait(true);
+    }
+
+    private static void AddHistoryEntry(List<HistoryEntry> history, HistoryEntry entry)
+    {
+        history.Add(entry);
+        if (history.Count > MaxHistoryEntries)
+            history.RemoveRange(0, history.Count - MaxHistoryEntries);
     }
 
     private HistoryEntry CaptureHistoryEntry()
@@ -3418,6 +3436,8 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
                         return child;
                     })
                     .ToList();
+                if (_millerCache.Count >= MaxMillerCachedDirectories)
+                    _millerCache.Clear();
                 _millerCache[item.Path] = children = list;
             }
 
@@ -3775,11 +3795,27 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
     private void RefreshThumbnails()
     {
         foreach (var item in _entries)
+            item.Thumbnail = null;
+        StartThumbnailLoading();
+    }
+
+    /// <summary>Drops decoded thumbnails for this pane to reclaim native bitmap memory.</summary>
+    public void ReleaseThumbnails()
+    {
+        _thumbCts?.Cancel();
+        _thumbCts?.Dispose();
+        _thumbCts = null;
+        foreach (var item in _entries)
         {
-            if (ShowHidden || !item.IsHidden)
+            if (item.Thumbnail is not null)
                 item.Thumbnail = null;
         }
-        StartThumbnailLoading();
+    }
+
+    public void ResumeThumbnails()
+    {
+        if (IsGrid && _services.Settings.Current.ShowThumbnails)
+            StartThumbnailLoading();
     }
 
     private void StartThumbnailLoading()
@@ -3788,9 +3824,7 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         _thumbCts?.Dispose();
         _thumbCts = null;
 
-        var thumbnailLimit = FileSystem.IsLocal ? 700 : 120;
-        if (!IsGrid || !_services.Settings.Current.ShowThumbnails ||
-            _entries.Count(item => ShowHidden || !item.IsHidden) > thumbnailLimit)
+        if (!IsGrid || !_services.Settings.Current.ShowThumbnails || _entries.Count == 0)
             return;
 
         _thumbCts = new CancellationTokenSource();
@@ -3799,28 +3833,38 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
     private async Task LoadThumbnailsAsync(CancellationToken cancellationToken)
     {
-        var mediaThumbnails = 0;
-        foreach (var item in _entries)
+        try
         {
-            if (cancellationToken.IsCancellationRequested)
-                return;
-            if (!ShowHidden && item.IsHidden)
-                continue;
-            if (item.IsDirectory || item.Thumbnail is not null)
-                continue;
-            if (!ThumbnailService.CanThumbnail(item.Entry, FileSystem.IsLocal))
-                continue;
+            var mediaThumbnails = 0;
+            var processed = 0;
+            var limit = FileSystem.IsLocal ? MaxLocalThumbnails : MaxRemoteThumbnails;
+            foreach (var item in _entries)
+            {
+                if (cancellationToken.IsCancellationRequested || processed >= limit)
+                    return;
+                if (!ShowHidden && item.IsHidden)
+                    continue;
+                if (item.IsDirectory || item.Thumbnail is not null)
+                    continue;
+                if (!ThumbnailService.CanThumbnail(item.Entry, FileSystem.IsLocal))
+                    continue;
 
-            // PDF and video frames are much more expensive than image decoding;
-            // keep the grid responsive by capping them per listing.
-            var isImage = MimeTypes.IsImage(item.Extension);
-            if (!isImage && ++mediaThumbnails > 80)
-                continue;
+                // PDF and video frames are much more expensive than image decoding;
+                // keep the grid responsive by capping them per listing.
+                var isImage = MimeTypes.IsImage(item.Extension);
+                if (!isImage && ++mediaThumbnails > 80)
+                    continue;
 
-            var bitmap = await _services.Thumbnails.GetAsync(FileSystem, item.Entry, GridThumbnailDecodeWidth, cancellationToken)
-                .ConfigureAwait(true);
-            if (bitmap is not null && !cancellationToken.IsCancellationRequested)
-                item.Thumbnail = bitmap;
+                processed++;
+                var bitmap = await _services.Thumbnails.GetAsync(FileSystem, item.Entry, GridThumbnailDecodeWidth, cancellationToken)
+                    .ConfigureAwait(true);
+                if (bitmap is not null && !cancellationToken.IsCancellationRequested)
+                    item.Thumbnail = bitmap;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Navigation, tab switch or a settings change stopped thumbnail loading.
         }
     }
 
@@ -3964,6 +4008,15 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
 
         RefreshColumnLayout();
         OnPropertyChanged(nameof(CanElevate));
+
+        if (settings.ShowThumbnails != _lastShowThumbnails)
+        {
+            _lastShowThumbnails = settings.ShowThumbnails;
+            if (!settings.ShowThumbnails)
+                ReleaseThumbnails();
+            else if (IsGrid)
+                StartThumbnailLoading();
+        }
 
         if (settings.GridThumbnailSize != _gridThumbnailSize)
         {
@@ -4208,12 +4261,22 @@ public sealed partial class PaneViewModel : ObservableObject, IDisposable
         _gitCts?.Dispose();
         _gitCts = null;
         CancelSearch();
-        _thumbCts?.Cancel();
-        _thumbCts?.Dispose();
+        ReleaseThumbnails();
         StopWatcher();
         _services.Settings.Changed -= OnSettingsChanged;
         _services.Clipboard.Changed -= OnClipboardChanged;
         _services.Tags.Changed -= OnTagsChanged;
+        _gitStatus = null;
+        _trashEntries = [];
+        _entries.Clear();
+        _selected.Clear();
+        _searchResults.Clear();
+        _back.Clear();
+        _forward.Clear();
+        _treeChildren.Clear();
+        _millerCache.Clear();
+        _expandedTreePaths.Clear();
+        MillerColumns.Clear();
         if (FileSystem is ArchiveFileSystem archive)
         {
             try { archive.DisposeAsync().AsTask().GetAwaiter().GetResult(); } catch { /* best effort */ }

@@ -367,13 +367,12 @@
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto" RowDefinitions="*,Auto">
         <ContentControl Grid.Row="0" Grid.Column="0" Content="{Binding ActiveTab}" />
 
-        <ContentControl Grid.Row="0" Grid.Column="1" Width="340"
-                        IsVisible="{Binding ShowPreviewPanelRight}">
-          <views:PreviewPanelView />
-        </ContentControl>
-
-        <ContentControl Grid.Row="1" Grid.Column="0" Height="300"
-                        IsVisible="{Binding ShowPreviewPanelBottom}">
+        <ContentControl Grid.Row="{Binding PreviewPanelRow}"
+                        Grid.Column="{Binding PreviewPanelColumn}"
+                        Grid.ColumnSpan="{Binding PreviewPanelColumnSpan}"
+                        Width="{Binding PreviewPanelWidth}"
+                        Height="{Binding PreviewPanelHeight}"
+                        IsVisible="{Binding IsPreviewPanelOpen}">
           <views:PreviewPanelView />
         </ContentControl>
       </Grid>

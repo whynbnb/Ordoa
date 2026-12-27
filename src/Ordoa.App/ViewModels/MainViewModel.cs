@@ -48,6 +48,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _startupSelection = startupSelection;
         Preview = new FilePreviewViewModel(services);
         PreviewPanel = new FilePreviewViewModel(services);
+        Preview.PropertyChanged += OnQuickPreviewPropertyChanged;
         _isPreviewPanelOpen = services.Settings.Current.ShowPreviewPanel;
         _sidebarVisible = services.Settings.Current.ShowSidebar;
         _sidebarWidth = services.Settings.Current.SidebarWidth;
@@ -106,19 +107,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (ReferenceEquals(_activeTab, value))
                 return;
             if (_activeTab is not null)
+            {
                 _activeTab.IsActive = false;
+                foreach (var pane in _activeTab.Panes)
+                    pane.ReleaseThumbnails();
+            }
             if (!SetProperty(ref _activeTab, value))
                 return;
 
-            if (Preview.IsOpen)
+            var hadQuickPreview = Preview.IsOpen;
+            if (hadQuickPreview)
                 Preview.Close();
             if (value is not null)
+            {
                 value.IsActive = true;
+                foreach (var pane in value.Panes)
+                    pane.ResumeThumbnails();
+            }
 
             OnPropertyChanged(nameof(ActivePane));
             OnPropertyChanged(nameof(WindowTitle));
             OnPropertyChanged(nameof(HasTabs));
-            if (IsPreviewPanelOpen)
+            if (IsPreviewPanelOpen && !hadQuickPreview)
                 _ = RefreshPreviewPanelAsync();
             ActiveTabChanged?.Invoke(value);
             OnPropertyChanged(nameof(CanCloseActiveTab));
@@ -158,12 +168,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool ShowPreviewPanelRight => IsPreviewPanelOpen && IsPreviewPanelAtRight;
     public bool ShowPreviewPanelBottom => IsPreviewPanelOpen && IsPreviewPanelAtBottom;
 
+    public int PreviewPanelRow => IsPreviewPanelAtRight ? 0 : 1;
+    public int PreviewPanelColumn => IsPreviewPanelAtRight ? 1 : 0;
+    public int PreviewPanelColumnSpan => IsPreviewPanelAtRight ? 1 : 2;
+    public double PreviewPanelWidth => IsPreviewPanelAtRight ? 340 : double.NaN;
+    public double PreviewPanelHeight => IsPreviewPanelAtRight ? double.NaN : 300;
+
     private void NotifyPreviewPanelLayoutChanged()
     {
         OnPropertyChanged(nameof(IsPreviewPanelAtRight));
         OnPropertyChanged(nameof(IsPreviewPanelAtBottom));
         OnPropertyChanged(nameof(ShowPreviewPanelRight));
         OnPropertyChanged(nameof(ShowPreviewPanelBottom));
+        OnPropertyChanged(nameof(PreviewPanelRow));
+        OnPropertyChanged(nameof(PreviewPanelColumn));
+        OnPropertyChanged(nameof(PreviewPanelColumnSpan));
+        OnPropertyChanged(nameof(PreviewPanelWidth));
+        OnPropertyChanged(nameof(PreviewPanelHeight));
     }
 
     private bool _sidebarVisible;
@@ -646,9 +667,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void TogglePreviewPanel() => IsPreviewPanelOpen = !IsPreviewPanelOpen;
 
+    private void OnQuickPreviewPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(FilePreviewViewModel.IsOpen))
+            return;
+        if (Preview.IsOpen)
+        {
+            // The overlay already shows the same content; drop the persistent
+            // panel's copy (especially decoded images) while it is covered.
+            if (PreviewPanel.IsOpen)
+                PreviewPanel.Close();
+            return;
+        }
+        if (!_disposed && IsPreviewPanelOpen && !PreviewPanel.IsOpen)
+            _ = RefreshPreviewPanelAsync();
+    }
+
     public async Task RefreshPreviewPanelAsync()
     {
-        if (!IsPreviewPanelOpen)
+        if (!IsPreviewPanelOpen || Preview.IsOpen)
             return;
 
         var pane = ActivePane;
@@ -2297,10 +2334,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         if (e.PropertyName is nameof(TabViewModel.ActivePane) or nameof(TabViewModel.Title))
         {
-            if (e.PropertyName == nameof(TabViewModel.ActivePane) && Preview.IsOpen)
+            var hadQuickPreview = e.PropertyName == nameof(TabViewModel.ActivePane) && Preview.IsOpen;
+            if (hadQuickPreview)
                 Preview.Close();
             OnPropertyChanged(nameof(ActivePane));
-            if (IsPreviewPanelOpen)
+            if (IsPreviewPanelOpen && !hadQuickPreview)
                 _ = RefreshPreviewPanelAsync();
             UpdateWindowTitle();
             UpdateSidebarActive();
@@ -2386,9 +2424,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!ReferenceEquals(pane, ActivePane))
             return;
-        if (Preview.IsOpen)
+        var hadQuickPreview = Preview.IsOpen;
+        if (hadQuickPreview)
             Preview.Close();
-        if (IsPreviewPanelOpen)
+        if (IsPreviewPanelOpen && !hadQuickPreview)
             _ = RefreshPreviewPanelAsync();
         RefreshRecentSection();
         UpdateSidebarActive();
@@ -2647,6 +2686,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _services.Operations.Operations.CollectionChanged -= OnOperationsChanged;
         _services.FileSystems.Connections.Changed -= OnConnectionsChanged;
 
+        Preview.PropertyChanged -= OnQuickPreviewPropertyChanged;
         Preview.Dispose();
         PreviewPanel.Dispose();
         foreach (var tab in Tabs.ToList())

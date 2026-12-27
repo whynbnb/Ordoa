@@ -13,6 +13,7 @@ namespace Ordoa.App.Services;
 /// <summary>Owns the app's top-level windows and routes external open requests.</summary>
 public sealed class WindowManager
 {
+    private const int MaxClosedSessions = 10;
     private readonly AppServices _services;
     private readonly List<MainWindow> _windows = [];
     private readonly List<SessionState> _closedSessions = [];
@@ -308,6 +309,8 @@ public sealed class WindowManager
         if (window.DataContext is MainViewModel viewModel)
         {
             _closedSessions.Add(viewModel.CreateSessionState());
+            if (_closedSessions.Count > MaxClosedSessions)
+                _closedSessions.RemoveRange(0, _closedSessions.Count - MaxClosedSessions);
             viewModel.Dispose();
         }
 

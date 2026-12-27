@@ -246,6 +246,21 @@ public sealed class UndoService
 
     private void OnOperationFinished(object? sender, FileOperationItem item)
     {
+        try
+        {
+            OnOperationFinishedCore(item);
+        }
+        finally
+        {
+            // Finished handlers have already snapshotted what undo/tag sync
+            // needs. Keeping the per-file results on every retained transfer
+            // item would otherwise retain large object graphs for the session.
+            item.Results.Clear();
+        }
+    }
+
+    private void OnOperationFinishedCore(FileOperationItem item)
+    {
         if (item.Results.Count == 0)
         {
             if (item.Kind is OperationKind.Delete or OperationKind.Restore && item.SuccessCount > 0)
