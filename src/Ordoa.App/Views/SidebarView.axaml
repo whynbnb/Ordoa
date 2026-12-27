@@ -32,7 +32,7 @@
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{Binding Label}" Classes="sidebarlabel" />
             <TextBlock Text="{Binding Detail}" Classes="sidebardetail"
-                       IsVisible="{Binding IsNotConnecting}" />
+                       IsVisible="{Binding ShowDetail}" />
             <TextBlock Text="{loc:Tr 正在连接…}" Classes="sidebardetail connectingstatus"
                        IsVisible="{Binding IsConnecting}" />
           </StackPanel>

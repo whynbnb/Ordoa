@@ -33,7 +33,7 @@ public sealed partial class SidebarEntryViewModel : ObservableObject
     public string? FailureMessage { get; init; }
     public bool IsFailed => !string.IsNullOrEmpty(FailureMessage);
     public bool IsBookmark => Kind == SidebarEntryKind.Bookmark;
-    public bool IsNotConnecting => !IsConnecting;
+    public bool ShowDetail => !IsConnecting && !string.IsNullOrWhiteSpace(Detail);
     public bool ShowFailureIcon => IsFailed && !IsConnecting;
     public string TooltipText => IsConnecting
         ? $"{Label}\n{Detail}\n{L10n.T("正在连接…")}"
@@ -59,7 +59,7 @@ public sealed partial class SidebarEntryViewModel : ObservableObject
 
     partial void OnIsConnectingChanged(bool value)
     {
-        OnPropertyChanged(nameof(IsNotConnecting));
+        OnPropertyChanged(nameof(ShowDetail));
         OnPropertyChanged(nameof(ShowFailureIcon));
         OnPropertyChanged(nameof(TooltipText));
     }
