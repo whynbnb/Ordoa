@@ -611,7 +611,7 @@
                                 IsVisible="{Binding HasTagColor}" HorizontalAlignment="Right"
                                 VerticalAlignment="Top" Margin="0,1,2,0" />
                       </Panel>
-                      <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12.5" Margin="7,0,0,0"
+                      <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="13" Margin="7,0,0,0"
                                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <Border Grid.Column="3" IsVisible="{Binding ShowGitBadge}"
                               Background="{Binding GitBadgeBrush}" CornerRadius="4"
@@ -673,7 +673,7 @@
                                 IsVisible="{Binding HasTagColor}" HorizontalAlignment="Right"
                                 VerticalAlignment="Top" Margin="0,1,2,0" />
                       </Panel>
-                      <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12.5" Margin="7,0,0,0"
+                      <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="13" Margin="7,0,0,0"
                                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <Border Grid.Column="3" IsVisible="{Binding ShowGitBadge}"
                               Background="{Binding GitBadgeBrush}" CornerRadius="4"

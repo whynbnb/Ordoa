@@ -9,14 +9,14 @@ namespace Ordoa.App.Services;
 /// Applies consistent text-rendering options to every Ordoa window. At
 /// fractional display scales subpixel antialiasing produces colour fringes
 /// that make the UI look soft, so use grayscale antialiasing with an aligned
-/// baseline and light hinting instead.
+/// baseline and strong hinting for crisp stems instead.
 /// </summary>
 public static class WindowAppearance
 {
     public static void Apply(Window window, bool guardInitialKeys = true)
     {
         TextOptions.SetTextRenderingMode(window, TextRenderingMode.Antialias);
-        TextOptions.SetTextHintingMode(window, TextHintingMode.Light);
+        TextOptions.SetTextHintingMode(window, TextHintingMode.Strong);
         TextOptions.SetBaselinePixelAlignment(window, BaselinePixelAlignment.Aligned);
 
         if (!guardInitialKeys)

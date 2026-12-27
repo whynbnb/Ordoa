@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="using:Ordoa.App.Views">
   <Styles.Resources>
-    <FontFamily x:Key="AppFontFamily">Inter, Noto Sans CJK SC, Noto Sans SC, Noto Sans, sans-serif</FontFamily>
+    <FontFamily x:Key="AppFontFamily">Noto Sans, Noto Sans CJK SC, Noto Sans SC, Inter, sans-serif</FontFamily>
     <FontFamily x:Key="MonoFontFamily">JetBrains Mono, Noto Sans Mono, Cascadia Code, monospace</FontFamily>
   </Styles.Resources>
 
@@ -10,6 +10,7 @@
     <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
     <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}"/>
     <Setter Property="FontSize" Value="13"/>
+    <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
     <Setter Property="TransparencyLevelHint" Value="None"/>
     <Setter Property="UseLayoutRounding" Value="True"/>
