@@ -42,6 +42,13 @@
           <Button Grid.Column="2" Classes="sidebarcancel"
                   Content="{loc:Tr 取消}" IsVisible="{Binding IsConnecting}"
                   Click="OnCancelConnectClick" ToolTip.Tip="{loc:Tr 取消连接}" />
+          <Button Grid.Column="2" Classes="sidebarvolumeaction"
+                  IsVisible="{Binding ShowVolumeAction}"
+                  Click="OnVolumeActionClick"
+                  ToolTip.Tip="{Binding VolumeActionTooltip}">
+            <Path Data="{StaticResource IconEject}" Width="14" Height="14" Stretch="Uniform"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Button>
         </Grid>
         <ProgressBar Height="2" MinHeight="2"
                      VerticalAlignment="Bottom" Margin="24,0,4,0"
@@ -153,6 +160,30 @@
     </Style>
     <Style Selector="TextBlock.connectingstatus">
       <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.sidebarvolumeaction">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="5" />
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Margin" Value="4,0,0,0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.sidebarvolumeaction /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.sidebarvolumeaction:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+    <Style Selector="Button.sidebarvolumeaction Path">
+      <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.sidebarvolumeaction:pointerover Path">
+      <Setter Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="Button.sidebarcancel">
       <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />

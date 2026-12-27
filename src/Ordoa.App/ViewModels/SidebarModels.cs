@@ -48,6 +48,8 @@ public sealed partial class SidebarEntryViewModel : ObservableObject
     public bool CanUnmountVolume { get; init; }
     public bool CanEjectVolume { get; init; }
     public bool CanDisconnectVolume { get; init; }
+    public bool ShowVolumeAction => VolumeMounted && (CanEjectVolume || CanDisconnectVolume);
+    public string VolumeActionTooltip => CanEjectVolume ? L10n.T("推出") : L10n.T("断开连接");
     public bool ShowUsage { get; init; }
     public double UsageFraction { get; init; }
     public Func<SidebarEntryViewModel, Task>? ActivateAsync { get; set; }

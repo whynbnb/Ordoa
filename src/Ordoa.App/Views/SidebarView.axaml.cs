@@ -161,6 +161,17 @@ public partial class SidebarView : UserControl
             vm.CancelConnection(entry);
     }
 
+    private void OnVolumeActionClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not Button { DataContext: SidebarEntryViewModel entry } || ViewModel is not { } vm)
+            return;
+        if (entry.CanEjectVolume)
+            UiAsync.Run(() => vm.EjectVolumeAsync(entry));
+        else if (entry.CanDisconnectVolume)
+            UiAsync.Run(() => vm.DisconnectVolumeAsync(entry));
+    }
+
     private void OnEntryContextRequested(object? sender, ContextRequestedEventArgs e)
     {
         if (sender is not Button { DataContext: SidebarEntryViewModel entry } button || ViewModel is not { } vm)
