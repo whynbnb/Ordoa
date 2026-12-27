@@ -6,7 +6,7 @@
   <img src="src/Ordoa.App/Assets/ordoa.png" width="96" alt="Ordoa logo" />
 </p>
 
-> Vibe-coded with DeepSeek V4.1 Flash 1017 / OpenCode / HITL
+> Vibe-coded with DeepSeek V4.1 Flash 1214 / OpenCode / HITL
 
 <h1 align="center">Ordoa</h1>
 
