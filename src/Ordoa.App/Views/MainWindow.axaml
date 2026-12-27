@@ -469,8 +469,7 @@
               <views:PreviewContentView DataContext="{Binding Preview}" />
             </Border>
 
-            <Border Grid.Column="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
-                    Padding="16,2,2,0">
+            <Border Grid.Column="1" Padding="16,2,2,0">
               <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="10">
                   <views:GitPreviewCard DataContext="{Binding Preview}" />
@@ -479,9 +478,10 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="services:PreviewDetail">
                         <Grid ColumnDefinitions="70,*" ColumnSpacing="6" Margin="0,2">
-                          <TextBlock Text="{Binding Label}" Classes="tiny" VerticalAlignment="Top" />
+                          <TextBlock Text="{Binding Label}" Classes="tiny" FontSize="11.5" LineHeight="17"
+                                     VerticalAlignment="Top" />
                           <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" FontSize="11.5"
-                                               TextWrapping="Wrap" />
+                                               LineHeight="17" VerticalAlignment="Top" TextWrapping="Wrap" />
                         </Grid>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>

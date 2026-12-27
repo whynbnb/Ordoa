@@ -92,11 +92,15 @@ public static class CodeBlockBuilder
 {
     public static Control Build(CodePreview code, bool lineNumbers)
     {
+        var monoFont = Application.Current?.FindResource("MonoFontFamily") as FontFamily ??
+                       new FontFamily("JetBrains Mono, Noto Sans Mono, monospace");
+        const double codeFontSize = 11.5;
+        const double codeLineHeight = 18;
         var text = new SelectableTextBlock
         {
-            FontFamily = Application.Current?.FindResource("MonoFontFamily") as FontFamily ??
-                         new FontFamily("JetBrains Mono, Noto Sans Mono, monospace"),
-            FontSize = 11.5,
+            FontFamily = monoFont,
+            FontSize = codeFontSize,
+            LineHeight = codeLineHeight,
             TextWrapping = TextWrapping.NoWrap,
             VerticalAlignment = VerticalAlignment.Top,
         };
@@ -126,8 +130,9 @@ public static class CodeBlockBuilder
         var numbers = new SelectableTextBlock
         {
             Text = string.Join('\n', code.Lines.Select(line => line.Number)),
-            FontFamily = text.FontFamily,
-            FontSize = 11,
+            FontFamily = monoFont,
+            FontSize = codeFontSize,
+            LineHeight = codeLineHeight,
             Foreground = ThemeService.Brush("TextTertiaryBrush", "#8B958F"),
             TextAlignment = TextAlignment.Right,
             TextWrapping = TextWrapping.NoWrap,
