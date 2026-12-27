@@ -22,13 +22,13 @@
       <ScrollViewer IsVisible="{Binding HasText}" Padding="12"
                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
         <SelectableTextBlock Text="{Binding Text}" FontFamily="{DynamicResource MonoFontFamily}"
-                             FontSize="11.5" TextWrapping="NoWrap"
+                             FontSize="11.5" TextWrapping="{Binding PreviewTextWrapping}"
                              automation:AutomationProperties.Name="{loc:Tr 预览文本}" />
       </ScrollViewer>
 
       <services:MarkdownView Blocks="{Binding MarkdownBlocks}" IsVisible="{Binding HasMarkdown}" />
 
-      <services:CodeView Code="{Binding Code}" IsVisible="{Binding HasCode}" />
+      <services:CodeView Code="{Binding Code}" WordWrap="{Binding WordWrap}" IsVisible="{Binding HasCode}" />
 
       <services:CsvView Table="{Binding Csv}" IsVisible="{Binding HasCsv}" />
 

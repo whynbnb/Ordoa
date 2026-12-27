@@ -223,6 +223,8 @@ public sealed class AppSettings
     public bool ShowPreviewPanel { get; set; }
     /// <summary>Where the persistent preview panel is docked.</summary>
     public PreviewPanelPlacement PreviewPanelPlacement { get; set; } = PreviewPanelPlacement.Right;
+    /// <summary>Wrap long lines in code and text previews.</summary>
+    public bool PreviewWordWrap { get; set; }
     public int SearchDepth { get; set; } = 12;
     public int MaxSearchResults { get; set; } = 3000;
     /// <summary>Recent successful search expressions, newest first.</summary>

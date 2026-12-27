@@ -2,6 +2,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Ordoa.App.Services;
 using Ordoa.Core.Localization;
 using Ordoa.Core.Util;
@@ -28,7 +29,17 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     public FilePreviewViewModel(AppServices services)
     {
         _services = services;
+        WordWrap = services.Settings.Current.PreviewWordWrap;
+        services.Settings.Changed += OnSettingsChanged;
     }
+
+    private void OnSettingsChanged(object? sender, EventArgs e)
+    {
+        var value = _services.Settings.Current.PreviewWordWrap;
+        if (WordWrap != value)
+            WordWrap = value;
+    }
+
 
     public PaneViewModel? Pane => _pane;
     public FileItemViewModel? Item => _item;
@@ -68,6 +79,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasText))]
+    [NotifyPropertyChangedFor(nameof(CanWrap))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
     private string? _text;
 
@@ -83,6 +95,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCode))]
+    [NotifyPropertyChangedFor(nameof(CanWrap))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
     private CodePreview? _code;
 
@@ -164,6 +177,24 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
     private bool _isLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewTextWrapping))]
+    private bool _wordWrap;
+
+    public TextWrapping PreviewTextWrapping => WordWrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+    public bool CanWrap => HasCode || HasText;
+
+    partial void OnWordWrapChanged(bool value)
+    {
+        if (_services.Settings.Current.PreviewWordWrap == value)
+            return;
+        _services.Settings.Current.PreviewWordWrap = value;
+        _services.Settings.Save();
+    }
+
+    [RelayCommand]
+    private void ToggleWordWrap() => WordWrap = !WordWrap;
 
     public bool HasImage => Image is not null;
     public bool ShowPlainImage => HasImage && !HasPdf;
@@ -657,6 +688,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _services.Settings.Changed -= OnSettingsChanged;
         Close();
     }
 

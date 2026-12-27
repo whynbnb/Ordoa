@@ -111,6 +111,14 @@ public partial class MainWindow : Window
 
     private void OnPreviewCloseClick(object? sender, RoutedEventArgs e) => _viewModel?.Preview.Close();
 
+    private void OnPreviewCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Handled || sender is not Visual root)
+            return;
+        foreach (var codeView in root.GetVisualDescendants().OfType<CodeView>())
+            codeView.ClearSelection();
+    }
+
     /// <summary>
     /// Starts a native window move from the custom title bar. Interactive
     /// controls (tabs, buttons, text boxes) keep their normal behavior.
@@ -608,6 +616,7 @@ public partial class MainWindow : Window
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        var commandModifier = ctrl || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
 
         if (_viewModel.IsCommandPaletteOpen)
         {
@@ -634,7 +643,7 @@ public partial class MainWindow : Window
 
         if (_viewModel.Preview.IsOpen)
         {
-            if (ctrl && e.Key is Key.C or Key.A)
+            if (commandModifier && e.Key is Key.C or Key.A)
                 return;
 
             switch (e.Key)

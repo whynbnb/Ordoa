@@ -158,7 +158,7 @@ public static class CodeBlockBuilder
         };
     }
 
-    private static IBrush TokenBrush(CodeTokenKind kind) => kind switch
+    internal static IBrush TokenBrush(CodeTokenKind kind) => kind switch
     {
         CodeTokenKind.Keyword => ThemeService.Brush("AccentBrush", "#17937F"),
         CodeTokenKind.String => ThemeService.Brush("SuccessBrush", "#2E8B61"),

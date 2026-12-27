@@ -435,13 +435,14 @@
     <Grid Grid.ColumnSpan="3" IsVisible="{Binding Preview.IsOpen}" ZIndex="70"
           Background="{DynamicResource OverlayBrush}" PointerPressed="OnPreviewBackdropPressed">
       <Border x:Name="PreviewCard" Margin="48,36" MaxWidth="1040" MaxHeight="720"
+              PointerPressed="OnPreviewCardPointerPressed"
               HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
               Background="{DynamicResource MenuBackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}"
               BorderThickness="1" CornerRadius="14" ClipToBounds="True">
         <Grid RowDefinitions="Auto,*,Auto">
           <Border Grid.Row="0" Padding="18,12,12,11" BorderBrush="{DynamicResource BorderBrush}"
                   BorderThickness="0,0,0,1">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
               <Path Data="{Binding Preview.Icon}" Width="22" Height="22" Stretch="Uniform"
                     Fill="{Binding Preview.IconBrush}" VerticalAlignment="Center" />
               <StackPanel Grid.Column="1" Spacing="2">
@@ -450,12 +451,18 @@
                 <TextBlock Text="{Binding Preview.Subtitle}" Classes="caption"
                            TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <Button Grid.Column="2" Classes="tool" Width="28" Height="28"
+              <Button Grid.Column="2" Classes="tool" Classes.toggled="{Binding Preview.WordWrap}"
+                      Width="28" Height="28" Command="{Binding Preview.ToggleWordWrapCommand}"
+                      IsVisible="{Binding Preview.CanWrap}" ToolTip.Tip="{loc:Tr 自动换行}">
+                <Path Data="{StaticResource IconWrap}" Width="14" Height="14" Stretch="Uniform"
+                      Fill="{DynamicResource TextSecondaryBrush}" />
+              </Button>
+              <Button Grid.Column="3" Classes="tool" Width="28" Height="28"
                       Click="OnPreviewOpenClick" ToolTip.Tip="{loc:Tr 打开}">
                 <Path Data="{StaticResource IconOpenExternal}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
               </Button>
-              <Button Grid.Column="3" Classes="tool" Width="28" Height="28"
+              <Button Grid.Column="4" Classes="tool" Width="28" Height="28"
                       Click="OnPreviewCloseClick" ToolTip.Tip="{loc:Tr 关闭预览}">
                 <Path Data="{StaticResource IconClose}" Width="11" Height="11" Stretch="Uniform"
                       Fill="{DynamicResource TextSecondaryBrush}" />
