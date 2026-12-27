@@ -13,5 +13,10 @@ Ordoa 建立在许多优秀开源项目之上：
 - [SshNet.Agent](https://github.com/darinkes/SshNet.Agent) — SSH Agent 认证
 - [SMBLibrary](https://github.com/TalAloni/SMBLibrary) — SMB 2/3
 - [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) — Linux D-Bus / FileManager1 集成
-- [Material Design Icons](https://pictogrammers.com/library/mdi/) — 图标路径（Apache-2.0）
+- [Markdig](https://github.com/xoofx/markdig) — Markdown 解析
+- [SkiaSharp](https://github.com/mono/SkiaSharp) — 2D 图形与图片解码
+- [Sdcb.SimdCodecs](https://github.com/sdcb/Sdcb.SimdCodecs) — 额外纯托管图片编解码器
+- [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) — 可选静态 NativeAOT 打包
+- [Phosphor Icons](https://phosphoricons.com/) — 界面图标路径（MIT）
+- [Breeze Icons](https://invent.kde.org/frameworks/breeze-icons) — 窗口控制按钮字形
 - [Inter](https://rsms.me/inter/) — 西文字体

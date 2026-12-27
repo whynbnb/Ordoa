@@ -7,7 +7,7 @@
 ### Requirements
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/) (C# 14)
-- Linux: native Wayland (Avalonia 12.2 experimental backend, preferred when available) or X11/XWayland; fontconfig; optional `libsecret`/`secret-tool` for the system keyring
+- Linux: native Wayland (Avalonia 12.2.2 experimental backend, preferred when available) or X11/XWayland; fontconfig; optional `libsecret`/`secret-tool` for the system keyring
 - No system-native file manager components are required to build
 - Optional for Quick Look: `ffmpeg`/`ffprobe` for video/audio information and thumbnails (configurable in Settings or via `ORDOA_FFMPEG`/`FFMPEG_PATH`); `pdftoppm` (poppler-utils) for PDF first-page rendering
 
@@ -104,7 +104,7 @@ NativeAOT requires a local C/C++ toolchain: clang or gcc on Linux, and Visual St
 
 `aot-static` produces a single file; `aot` is not single-file, and `libSkiaSharp.so` / `libHarfBuzzSharp.so` (or the corresponding DLLs on Windows) must sit next to the executable.
 
-`aot-static` uses the third-party MIT package [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) 3.119.4.1 (SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3) and, on macOS, StaticLink.Avalonia.Native 12.2.1.1 matching Avalonia 12.2.1. It is not a fully static executable and still depends on system libraries such as glibc, fontconfig, and freetype at runtime.
+`aot-static` uses the third-party MIT package [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) 3.119.4.1 (SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3) and, on macOS, StaticLink.Avalonia.Native 12.2.2.1 matching Avalonia 12.2.2. It is not a fully static executable and still depends on system libraries such as glibc, fontconfig, and freetype at runtime.
 
 On macOS, `aot-static` also requires `StaticLink.Avalonia.Native` (the scripts/projects reference it conditionally for macOS RIDs) and macOS 13 or later.
 
@@ -113,8 +113,8 @@ On macOS, `aot-static` also requires `StaticLink.Avalonia.Native` (the scripts/p
 Pushing a `v*` tag triggers `.github/workflows/release.yml`:
 
 ```bash
-git tag v0.4
-git push origin v0.4
+git tag v0.5
+git push origin v0.5
 ```
 
 The release produces:
@@ -131,7 +131,7 @@ The release produces:
 
 The macOS DMG is **not code-signed and not notarized**: the project does not own an Apple Developer ID certificate, so CI cannot submit it to Apple's notary service. Gatekeeper may block the first launch. After verifying the download, right-click the app in Finder and choose **Open**, or remove the quarantine attribute with `xattr -dr com.apple.quarantine /Applications/Ordoa.app`.
 
-AOT publishing currently produces only the `SMBLibrary` `IL2104` warning. Avalonia compiled bindings are enabled (all Window/UserControl and DataTemplate declarations specify `x:DataType`), and the localization `{loc:Tr}` extension now uses compiled binding paths as well. `TrimmerRootAssembly` keeps the application assemblies, and release output removes `*.pdb` automatically.
+AOT publishing still emits non-fatal warnings: `SMBLibrary` `IL2104`, a dynamic-code warning for the Windows-only `TrashService` on non-Windows targets, and platform linker/module-cache notes on macOS. Avalonia compiled bindings are enabled (all Window/UserControl and DataTemplate declarations specify `x:DataType`), and the localization `{loc:Tr}` extension uses compiled binding paths as well. `TrimmerRootAssembly` keeps the application assemblies, and release output removes `*.pdb` automatically.
 
 Use the appropriate RID for macOS and Windows (`osx-arm64`, `osx-x64`, `win-x64`).
 ## Installation (Linux)

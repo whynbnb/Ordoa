@@ -63,11 +63,13 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - Select a file and press `Space` for Quick Look; press `Space` or `Esc` to close, or `Enter` to open the file. The context menu and command palette also provide preview commands.
 - Persistent preview panel: toggle with `F3` or the eye icon in the toolbar (off by default); dock it on the right or bottom in Settings, and it refreshes automatically when the selection changes.
 - Text, source code, configuration, CSV, SVG, and similar files are read as text with size limits; UTF-8, UTF-16, UTF-32, and GB18030 are detected automatically, with file name, encoding, line count, and related details.
+- Text and code previews use a custom fast view: long lines scroll horizontally, word wrap can be toggled, and line numbers are shown by default for all text and code files. Both toggles are remembered across sessions. Drag or `Shift+click` to select text, `Ctrl/Cmd+A` selects all, `Ctrl/Cmd+C` copies, and `Esc` or clicking blank space clears the selection; the selection highlight is clear and readable.
+- Code and configuration files get lightweight syntax highlighting up to 64 KB; larger files skip highlighting and use a plain fast path. CSV/TSV files render as bounded tables (up to 200 rows × 64 columns).
+- Optional read-only auto-format preview (off by default; toggle it from the preview toolbar or Settings → Preview): supports JSON/JSONC/XML/XAML/AXAML/SVG up to 64 KB, never modifies the source file, and shows an explicit formatted-preview banner. The format button stays visible even when unavailable, rendered disabled with a tooltip explaining that the file is too large or the type is unsupported.
 - Images use Avalonia/Skia native decoding, supplemented by the fully managed [SimdCodecs](https://www.nuget.org/packages/Sdcb.SimdCodecs) package for TIFF, JPEG 2000, QOI, Netpbm, and other formats; EXIF orientation, zooming, and the first frame of animations are supported.
 - Video previews show a first-frame thumbnail plus duration, resolution, codec, bitrate, and audio tracks; audio previews show container, duration, codec, sample rate, and channels. Both use optional `ffmpeg`/`ffprobe`, which Ordoa does not bundle.
 - ZIP/JAR/tar/tar.gz previews list the first 200 entries; folder previews list folder contents.
-- Markdown previews render headings, paragraphs, lists, quotes, fenced code, tables, links and inline emphasis through a native Avalonia renderer; Markdig is used only as a .NET parser.
-- Code and configuration files get lightweight syntax highlighting and line numbers; CSV/TSV files render as bounded tables.
+- Markdown previews render headings, paragraphs, lists, quotes, fenced code, tables, links and inline emphasis through a native Avalonia renderer; documents are bounded to 128 KB, 500 blocks and tables of up to 200 rows × 64 columns. Markdig is used only as a .NET parser.
 - PDF previews are multi-page with previous/next and zoom controls when poppler-utils (`pdftoppm`/`pdfinfo`) is installed; Office/ODF/EPUB previews try to read embedded document thumbnails.
 - Other binary files show type, size, timestamps, and a hexadecimal file-header dump; unknown formats fail visibly rather than silently.
 - No WebView, browser engine, or native image-processing dependency is introduced.
@@ -189,7 +191,7 @@ A file manager should not bury everyday actions under layers of menus. Ordoa kee
 - Keyboard focus rings, accessible names for the main file list, search, path, preview and connection fields, and automation metadata for screen readers.
 - Explanatory hints collapse into an info icon by default with the full text on hover; Settings → Appearance can disable collapsing and show the full text again.
 - The About window shows a two-part version aligned with the git tag, a six-character commit hash, and AOT/runtime information.
-- Icons use embedded vector paths and require no icon font.
+- UI icons use embedded Phosphor Bold vector paths normalized onto a fixed 256×256 frame for consistent optical size and centering; file types share a unified page family, window caption glyphs keep the Breeze style, and no icon font is required.
 
 ## Not yet implemented
 
@@ -229,6 +231,6 @@ The following core file-related features are not currently implemented or schedu
 | --- | --- |
 | ![Command palette](../screenshots/palette.png) | ![Connection](../screenshots/connection.png) |
 
-| Remote SFTP |
-| --- |
-| ![Remote](../screenshots/remote-sftp.png) |
+| Remote SFTP | Quick preview |
+| --- | --- |
+| ![Remote](../screenshots/remote-sftp.png) | ![Quick preview](../screenshots/preview.png) |

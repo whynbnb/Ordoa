@@ -7,7 +7,7 @@
 ### 依赖
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/)（C# 14）
-- Linux：原生 Wayland（Avalonia 12.2 实验性后端，可用时优先启用）或 X11/XWayland；fontconfig；可选 `libsecret` / `secret-tool` 用于系统密钥环
+- Linux：原生 Wayland（Avalonia 12.2.2 实验性后端，可用时优先启用）或 X11/XWayland；fontconfig；可选 `libsecret` / `secret-tool` 用于系统密钥环
 - 构建不依赖系统原生文件管理器组件
 - 快速预览可选：视频/音频信息与缩略图需要 `ffmpeg` / `ffprobe`（可通过设置或 `ORDOA_FFMPEG` / `FFMPEG_PATH` 指定）；PDF 首页需要 `pdftoppm`（poppler-utils）
 
@@ -104,7 +104,7 @@ NativeAOT 需要本机 C/C++ 工具链：Linux 上为 clang 或 gcc，Windows �
 
 `aot-static` 输出为单文件；`aot` 输出不是单文件，`libSkiaSharp.so` / `libHarfBuzzSharp.so`（Windows 为对应 DLL）需要与可执行文件放在同一目录。
 
-`aot-static` 使用的是第三方 MIT 包 [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) 3.119.4.1（SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3），macOS 额外使用与 Avalonia 12.2.1 匹配的 StaticLink.Avalonia.Native 12.2.1.1。它不是完全静态可执行文件，运行时仍依赖 glibc、fontconfig、freetype 等系统库。
+`aot-static` 使用的是第三方 MIT 包 [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) 3.119.4.1（SkiaSharp 3.119.4 / HarfBuzzSharp 8.3.1.3），macOS 额外使用与 Avalonia 12.2.2 匹配的 StaticLink.Avalonia.Native 12.2.2.1。它不是完全静态可执行文件，运行时仍依赖 glibc、fontconfig、freetype 等系统库。
 
 macOS 使用 `aot-static` 时还需要 `StaticLink.Avalonia.Native`（脚本/项目已按 macOS RID 条件引用），并要求 macOS 13 或更高。
 
@@ -113,8 +113,8 @@ macOS 使用 `aot-static` 时还需要 `StaticLink.Avalonia.Native`（脚本/项
 推送 `v*` 标签会自动触发 `.github/workflows/release.yml`：
 
 ```bash
-git tag v0.4
-git push origin v0.4
+git tag v0.5
+git push origin v0.5
 ```
 
 发布会生成：
@@ -131,7 +131,7 @@ git push origin v0.4
 
 macOS DMG **未做代码签名，也未做公证**：项目没有 Apple Developer ID 证书，CI 无法提交 Apple 公证服务，因此 Gatekeeper 可能阻止首次启动。确认下载来源后，可在 Finder 中右键应用选择“打开”，或执行 `xattr -dr com.apple.quarantine /Applications/Ordoa.app` 移除隔离属性。
 
-AOT 发布现在只会出现 `SMBLibrary` 的 `IL2104` 提示。Avalonia 已启用编译绑定（所有 Window/UserControl 与 DataTemplate 都声明了 `x:DataType`），本地化 `{loc:Tr}` 扩展也已改为编译绑定路径；同时通过 `TrimmerRootAssembly` 保留应用程序集，release 输出会自动移除 `*.pdb`。
+AOT 发布仍会出现非致命提示：`SMBLibrary` 的 `IL2104`、非 Windows 目标上仅 Windows 使用的 `TrashService` 动态代码提示，以及 macOS 上的平台链接器/模块缓存提示。Avalonia 已启用编译绑定（所有 Window/UserControl 与 DataTemplate 都声明了 `x:DataType`），本地化 `{loc:Tr}` 扩展也使用编译绑定路径；同时通过 `TrimmerRootAssembly` 保留应用程序集，release 输出会自动移除 `*.pdb`。
 
 macOS 与 Windows 使用对应的 RID（`osx-arm64`、`osx-x64`、`win-x64`）即可构建。
 ## 安装（Linux）

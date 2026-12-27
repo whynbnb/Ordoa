@@ -13,5 +13,10 @@ Ordoa is built on many excellent open-source projects:
 - [SshNet.Agent](https://github.com/darinkes/SshNet.Agent) — SSH Agent authentication
 - [SMBLibrary](https://github.com/TalAloni/SMBLibrary) — SMB 2/3
 - [Tmds.DBus.Protocol](https://github.com/tmds/Tmds.DBus) — Linux D-Bus / FileManager1 integration
-- [Material Design Icons](https://pictogrammers.com/library/mdi/) — icon paths (Apache-2.0)
+- [Markdig](https://github.com/xoofx/markdig) — Markdown parsing
+- [SkiaSharp](https://github.com/mono/SkiaSharp) — 2D graphics and image decoding
+- [Sdcb.SimdCodecs](https://github.com/sdcb/Sdcb.SimdCodecs) — additional managed image codecs
+- [StaticLink.Avalonia](https://github.com/greepar/StaticLink.Avalonia) — optional static NativeAOT packaging
+- [Phosphor Icons](https://phosphoricons.com/) — UI icon paths (MIT)
+- [Breeze Icons](https://invent.kde.org/frameworks/breeze-icons) — window caption glyphs
 - [Inter](https://rsms.me/inter/) — Latin typeface

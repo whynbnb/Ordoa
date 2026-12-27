@@ -39,6 +39,9 @@
 | `Ctrl+Shift+N` | New folder |
 
 Mouse: double-click to open; side buttons navigate back/forward; `Ctrl+click` / `Shift+click` add to or extend the selection; drag a multi-selection as one unit to move or copy; drop on the sidebar's **Trash** to move to trash; `Ctrl`/`Shift` force copy/move. Middle-click a file to open its containing folder in a tab, middle-click a tab to close it, and right-click for the full context menu.
+
+Preview controls: in Quick Look (`Space`) or the persistent preview panel (`F3`), click the header buttons to toggle word wrap, line numbers (on by default) and read-only auto-format where supported. In text/code previews, drag or `Shift+click` to select, `Ctrl/Cmd+A` selects all, `Ctrl/Cmd+C` copies, and `Esc` clears a selection first (or closes Quick Look when nothing is selected); clicking blank space also clears the selection.
+
 ## Configuration and data
 
 XDG paths are used on Linux:
@@ -49,6 +52,9 @@ XDG paths are used on Linux:
 | Connections | `~/.config/ordoa/connections.json` |
 | Credential fallback file (0600) | `~/.config/ordoa/credentials.json` |
 | Bookmarks / session / recent | `~/.config/ordoa/{bookmarks,session,recent}.json` |
+| Briefcase bindings and baselines | `~/.config/ordoa/briefcases.json` |
+| Tags and colors | `~/.local/share/ordoa/tags.json` |
+| Saved workspaces | `~/.local/share/ordoa/workspaces.json` |
 | Pending transfer journal | `~/.local/share/ordoa/pending-transfers.json` |
 | Thumbnails / temporary downloads | `~/.cache/ordoa` |
 | Search index | `~/.cache/ordoa/search-index` |
@@ -56,7 +62,7 @@ XDG paths are used on Linux:
 | Trash | Linux: `~/.local/share/Trash` (see the XDG Trash specification); macOS: `~/.Trash` |
 | Publish/package output | `artifacts/` (gitignored) |
 
-macOS uses `~/Library/Application Support/Ordoa` and `~/Library/Caches/Ordoa`; Windows uses `%APPDATA%\Ordoa` and `%LOCALAPPDATA%\Ordoa`.
+macOS uses `~/Library/Application Support/Ordoa` for configuration/data, `~/Library/Caches/Ordoa` for caches and `~/Library/Logs/Ordoa` for logs; Windows uses `%APPDATA%\Ordoa` and `%LOCALAPPDATA%\Ordoa`.
 
 When registered as the default file manager on Linux, Ordoa writes the user-level `~/.local/share/applications/ordoa.desktop` and `~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service`, and runs `xdg-mime default ordoa.desktop inode/directory`.
 
@@ -65,9 +71,10 @@ When registered as the default file manager on Linux, Ordoa writes the user-leve
 - Linux prefers `secret-tool` (Secret Service / libsecret) for passwords.
 - macOS prefers `security` (Keychain).
 - When unavailable, Ordoa falls back to a JSON file readable only by the current user (0600); this is a deliberate compatibility path, not encrypted storage.
-- SFTP prefers `~/.ssh/known_hosts` for host-key validation (hashed hostnames, wildcards, and non-default ports are supported); first connections to unknown hosts use TOFU and record the SHA-256 fingerprint in the connection profile, rejecting later mismatches. `ORDOA_KNOWN_HOSTS` can point to a custom known_hosts file.
+- SFTP prefers `~/.ssh/known_hosts` for host-key validation (hashed hostnames, wildcards, and non-default ports are supported); first connections to unknown hosts use TOFU and pin the SHA-256 fingerprint in the connection profile, rejecting later mismatches. Jump hosts are validated the same way, and raw ProxyJump hosts with unknown keys fail closed unless pinned in a configured jump-host profile. `ORDOA_KNOWN_HOSTS` can point to a custom known_hosts file.
 - FTPS/WebDAV validate certificates by default; self-signed or invalid certificates are accepted only when explicitly enabled in the connection settings.
 - Plain FTP and HTTP WebDAV provide no transport encryption; prefer SFTP/FTPS/HTTPS.
+
 ## Architecture
 
 See [architecture.md](architecture.md) for module responsibilities, the threading model, and the steps for adding a new protocol.
@@ -75,27 +82,27 @@ See [architecture.md](architecture.md) for module responsibilities, the threadin
 ```
 src/Ordoa.Core
 ├── Abstractions/      IFileSystem, FileSystemBase
-├── FileSystems/       LocalFileSystem, TrashFileSystem
-│   └── Remote/        FTP, SFTP, SMB, WebDAV
+├── FileSystems/       LocalFileSystem, TrashFileSystem, ArchiveFileSystem
+│   └── Remote/        FTP, SFTP, SMB, WebDAV, S3
 ├── Models/            FileEntry, connection profiles, volumes, capabilities
-├── Services/          operation queue, search, archives, trash, credentials, connections, settings, sessions
-└── Util/              POSIX paths, natural sorting, formatting, XDG paths
+├── Services/          operation queue, search/index, archives, trash, Git, analysis, briefcase,
+│                      credentials, connections, settings, sessions, localization
+└── Util/              POSIX paths, natural sorting, formatting, app paths
 
 src/Ordoa.App
-├── Views/             MainWindow, PaneView, dialogs
-├── ViewModels/        MainViewModel (with Palette partial), PaneViewModel
-│                      (with Layout partial), tab/pane and dialog view models
-├── Services/          themes, clipboard, thumbnails, shell, dialogs, icons
-├── Styles/            colors, icons, control styles
+├── Views/             MainWindow, PaneView, dialog windows, preview panel
+├── ViewModels/        MainViewModel (Palette partial), PaneViewModel (Layout partial),
+│                      tab/pane, preview and dialog view models
+├── Services/          themes, clipboard, preview, code/markdown/table views, thumbnails,
+│                      shell, dialogs, icons
+├── Styles/            colors, phosphor icon geometries, control styles
 └── Assets/            application icons
 
 tests/Ordoa.Core.Tests
-├── paths/formatting/sorting
-├── local filesystem and operation engine
-├── trash (XDG round trips)
-├── compression/extraction
-├── SHA-256
-└── WebDAV (in-process WebDAV server end to end)
+├── paths/formatting/sorting and local filesystem
+├── operation engine, trash, archives, checksums
+├── briefcase, Git, search/index, preview formatting
+└── WebDAV and S3 (in-process protocol servers)
 ```
 
 - **Path contract**: local paths use OS paths; remote filesystems use POSIX paths. `IFileSystem` exposes `Combine / GetParent / NormalizePath / GetDisplayPath`, and the UI never concatenates remote paths itself.

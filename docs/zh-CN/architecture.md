@@ -61,7 +61,7 @@ Ordoa.Core
 `FileOperationService` 是基于 `System.Threading.Channels` 的后台队列，最多四个工作线程，使用 `ConcurrencyGate` 控制可配置的并发数，并共享 `BandwidthLimiter` 限速。
 
 - 复制/移动前先扫描源以统计总量，随后以 128 KiB 缓冲流式传输（始终流式，确保暂停可在文件中间生效）。
-- 同一文件系统上的移动会先尝试直接移动；跨文件系统则通过复制后删除完成。本地复制会尽量保留扩展属性、修改时间和 Unix 权限，并优先重建符号链接。
+- 同一文件系统上的移动会先尝试直接移动；跨文件系统则通过复制后删除完成。跨文件系统复制在扫描前会按配置的忽略规则跳过匹配路径（macOS 默认忽略 `.DS_Store` 和 `._*`）。本地复制会尽量保留扩展属性、修改时间和 Unix 权限，并优先重建符号链接。
 - 冲突通过 `IConflictResolver` 返回替换、跳过、保留两者（重命名）或取消，并可应用到整批。App 中的 `DialogConflictResolver` 提供界面。
 - 进度经节流后通过注入的调度器回传 UI；完成后写入操作历史并触发 `Finished`，供视图模型刷新与提示。
 - 暂停/继续/取消按操作生效。失败文件保存在 `FailedTransfers` 中，重试只重新入队失败项，而非整批重来。
@@ -79,18 +79,26 @@ Ordoa.Core
 
 - **压缩包**：`ArchiveService` 处理 ZIP、tar、tar.gz、tar.zst、tar.xz、7z 和 rar；`ArchiveFileSystem` 一次建立索引并按需解压到缓存。解压会校验目标路径以拒绝 zip-slip 和压缩包内链接。`ArchiveEditService` 可原地修改 ZIP、tar、tar.gz 和 7z（缺少 7z 时 ZIP 使用内置实现）。可选外部工具：`7z` 用于 7z/rar，`zstd`/`xz` 用于压缩 tar。
 - **回收站**：`TrashService` 按平台拆分为 partial 文件。Linux 实现 freedesktop.org Trash 规范（home trash 与 `.Trash/$uid` / `.Trash-$uid`）。macOS 使用 `/usr/bin/trash` 移入回收站，没有完全磁盘访问权限时回退到 Finder 自动化，并保留用于恢复的旁路元数据。Windows 使用 Shell 回收站、`SHFileOperation` 回退，以及直接解析/合并 `$Recycle.Bin/$I` 与 `$R`。
-- **预览**：`PreviewService` 按大小上限读取文本、图片、媒体信息/缩略图、压缩包、文件夹、Markdown、代码、CSV、PDF、Office 缩略图和二进制信息。可选工具为 `ffmpeg`/`ffprobe` 与 `pdftoppm`/`pdfinfo`；不引入 WebView 或浏览器内核。
+- **预览**：`PreviewService` 按大小上限读取文本（最多 512 KB）、图片、媒体信息/缩略图、压缩包、文件夹、Markdown、代码、CSV、PDF、Office 缩略图和二进制信息。可选工具为 `ffmpeg`/`ffprobe` 与 `pdftoppm`/`pdfinfo`；不引入 WebView 或浏览器内核。代码和纯文本由自绘的 `CodeView`/`CodeTextView` 渲染：只绘制可视区域，支持横向滚动或自动换行、对齐行号、拖选/反向选择、复制和点击空白清除选区。超过 64 KB 的代码跳过高亮；`PreviewFormatter` 为 64 KB 以内的 JSON/JSONC/XML/XAML/AXAML/SVG 提供只读格式化。Markdown 预览限制 128 KB、500 个块和 200 行 × 64 列的表格；CSV 与 Markdown 表格通过按可视单元惰性绘制的视图显示。
 - **分析与 Git**：`DiskUsageScanner` + `TreemapLayout`、`DuplicateScanner`（大小 → 首尾指纹 → SHA-256）、`FileCompareService`、`FolderCompareService`、`ImageConversionService` 以及只读的 `GitService`（`git status` / `git ls-files`）。
 - **公文包**：`BriefcaseService` 按 [公文包规范](briefcase-spec.md) 在任意两个 `IFileSystem` 之间做三方同步：扫描时应用 `BriefcaseExclusions`（大小写不敏感的 `*`/`?`/`**`、目录 `/` 与根锚定 `/` 规则），用 SHA-256 内容哈希比较工作文件夹、公文包和本地基线，生成包含上传、下载、删除与冲突的计划，写入前复验哈希并先写临时文件再替换。`BriefcaseConfig` 对应公文包根目录的隐藏文件 `.ordoa-briefcase.json`（含排除规则、UUID、版本并保留未知字段），`BriefcaseStore` 在 `AppPaths.BriefcaseFile`（`briefcases.json`）保存本机设备 ID、绑定端点和基线；`BriefcaseDialogViewModel` / `BriefcaseWindow` 提供绑定、排除规则编辑、冲突策略和同步预览，支持本地文件夹以及当前面板的远程连接（NAS）。配置读写通过 `CoreJsonContext` 源生成元数据兼容 NativeAOT。
 - **元数据与文件**：`TagService` 把标签/颜色保存在 `tags.json`；`BookmarkService`、`RecentService`、`SessionService` 和 `WorkspaceService` 通过 `JsonFile` 与源生成的 `CoreJsonContext` 持久化状态（兼容 AOT）。
 
+## 内存与资源边界
+
+- 预览加载通过信号量串行化。本地图片直接经 Skia 解码，不先整文件读入托管字节数组；本地图片字节回退上限为 64 MB，并钳制解码尺寸。快速预览打开时会暂停并清空常驻预览面板内容，关闭后自动刷新。
+- `ThumbnailService` 使用 160 项、4,000,000 像素的 LRU 缓存，并发上限 3，采用引用计数管理位图，并钳制解码尺寸（宽最多 256 px、高最多 2 倍宽）。面板每个目录最多请求 240（本地）或 64（远程）个缩略图，并在导航、标签失活和释放时归还。
+- `CodeTextView` 与 `PreviewTableView` 使用上限 512 项的 `FormattedText` 缓存，只绘制可见行/单元格。面板历史记录最多保留 100 条，Miller 视图最多缓存 24 个目录。
+- Git 状态按当前显示路径过滤，同时保留仓库级计数（`CoversFile` 区分过滤结果）。撤销快照使用后清除操作结果，失败列表上限 500 条；搜索索引、压缩包、已关闭标签和对话框结果集合会在停止、关闭或释放时清空状态。
+
 ## 界面模式与线程
 
 - **右键菜单**：`PaneView` 根据设置构建文件右键菜单。`ContextMenuAdvancedCatalog` 提供高级操作的稳定 id 与规范化逻辑；高级操作默认放入「高级选项」子菜单，可逐项设为隐藏、保留或放到第一级。可选快捷操作行会去重列表项，同时为本地文件保留明确的永久删除入口。
-- **侧栏**：`SidebarSectionCatalog` 定义分组 id、默认顺序和默认固定位置。`MainViewModel` 把分组分配到顶部固定、滚动区域和底部固定集合。书签行紧凑样式通过 `bookmark` 样式类限定作用范围。
+- **侧栏**：`SidebarSectionCatalog` 定义分组 id、默认顺序和默认固定位置。`MainViewModel` 把分组分配到顶部固定、滚动区域和底部固定集合。书签行紧凑样式通过 `bookmark` 样式类限定作用范围。macOS 下 `VolumeInfo` 通过 `mount`、`hdiutil` 和 `diskutil` 将卷分类为系统盘、本地固定卷、可移动/U 盘、挂载的磁盘映像、光盘或网络卷；磁盘映像用 `hdiutil detach` 推出，可移动/光盘用 `diskutil eject` 弹出，本地卷用 `diskutil unmount` 卸载，网络卷断开连接。
 - **拖放**：`FileDragContext` 承载进程内载荷；`FileDropHelper` 回退到外部文件列表或文本路径。纯 Core 逻辑 `TransferModifiers` 根据修饰键和是否同一文件系统决定复制或移动。拖到当前文件夹或自身会在入队前识别为无操作。拖放遮罩显示复制/移动/回收站提示与稳定的目标高亮。
 - **线程**：Avalonia 视觉对象（包括几何图形与位图绑定）必须在 UI 线程创建和访问；`PaneViewModel.LoadAsync` 会切回 UI 线程。文件系统提供者内部可使用线程池，由调用方决定后续上下文。`FileSystemWatcher` 事件经防抖后通过 Dispatcher 刷新。后台操作使用 `CancellationToken`。
 - **设置与状态**：`SettingsService` 读写 `AppPaths` 下的 JSON，并暴露 `Changed` 事件。平台集成、搜索索引配置和操作限制会订阅设置变化。默认启用编译绑定，本地化标记扩展也通过编译绑定路径工作。
+- **图标与布局**：`Styles/Icons.axaml` 是固定 256×256 网格上 Phosphor Bold 几何路径的唯一来源；`FileIconCatalog` 把文件类型映射到统一的文档页图标族，窗口控制按钮使用 36×36 Breeze 网格。列表表头的拖动/缩放手柄改为覆盖层，使标签与单元格内容对齐；对话框统一使用 32×32 图标底和一致的边距。
 
 ## 本地化
 
