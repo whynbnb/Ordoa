@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -281,7 +282,7 @@ public static class ThemeService
         resources["BorderStrongBrush"] = Brush("#FFFFFF");
         resources["WindowBorderBrush"] = Brush("#FFFFFF");
         resources["WindowBorderThickness"] = WindowBorderThickness();
-        resources["PopupShadow"] = PopupShadow();
+        ApplyPopupShadowResources(resources);
         resources["TextPrimaryBrush"] = Brush("#FFFFFF");
         resources["TextSecondaryBrush"] = Brush("#E6E6E6");
         resources["TextTertiaryBrush"] = Brush("#C8C8C8");
@@ -343,7 +344,7 @@ public static class ThemeService
         resources["BorderStrongBrush"] = Brush(palette.BorderStrong);
         resources["WindowBorderBrush"] = Brush(dark ? "#606060" : "#999999");
         resources["WindowBorderThickness"] = WindowBorderThickness();
-        resources["PopupShadow"] = PopupShadow();
+        ApplyPopupShadowResources(resources);
         resources["TextPrimaryBrush"] = Brush(palette.TextPrimary);
         resources["TextSecondaryBrush"] = Brush(palette.TextSecondary);
         resources["TextTertiaryBrush"] = Brush(palette.TextTertiary);
@@ -364,12 +365,89 @@ public static class ThemeService
     private static Thickness WindowBorderThickness() =>
         OperatingSystem.IsLinux() && _showWindowBorder ? new Thickness(1) : new Thickness(0);
 
-    private static BoxShadows PopupShadow()
+    private static void ApplyPopupShadowResources(IResourceDictionary resources)
     {
-        if (OperatingSystem.IsLinux() && !_showWindowShadow)
-            return default;
-        return BoxShadows.Parse("0 0 8 0 #80000000, 0 2 4 0 #4D000000");
+        var enabled = ShouldShowPopupShadow();
+        resources["PopupShadow"] = enabled
+            ? BoxShadows.Parse("0 0 8 0 #80000000, 0 2 4 0 #4D000000")
+            : default(BoxShadows);
+        resources["PopupShadowMargin"] = enabled ? new Thickness(6) : new Thickness(0);
+        resources["PopupShadowOffset"] = enabled ? -6d : 0d;
     }
+
+    private static bool ShouldShowPopupShadow()
+    {
+        if (!OperatingSystem.IsLinux())
+            return false;
+        if (!_showWindowShadow)
+            return false;
+        return HasLinuxCompositor();
+    }
+
+    private static bool? _linuxCompositor;
+
+    private static bool HasLinuxCompositor()
+    {
+        if (_linuxCompositor is { } cached)
+            return cached;
+
+        var available = false;
+        try
+        {
+            if (Environment.GetEnvironmentVariable("ORDOA_NO_WAYLAND") is null &&
+                !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
+            {
+                available = true;
+            }
+            else
+            {
+                available = X11HasCompositingManager();
+            }
+        }
+        catch
+        {
+            available = false;
+        }
+
+        _linuxCompositor = available;
+        return available;
+    }
+
+    private static bool X11HasCompositingManager()
+    {
+        var display = XOpenDisplay(null);
+        if (display == IntPtr.Zero)
+            return false;
+
+        try
+        {
+            var screen = XDefaultScreen(display);
+            var atom = XInternAtom(display, $"_NET_WM_CM_S{screen}", true);
+            return atom != UIntPtr.Zero && XGetSelectionOwner(display, atom) != UIntPtr.Zero;
+        }
+        finally
+        {
+            XCloseDisplay(display);
+        }
+    }
+
+    [DllImport("libX11.so.6", EntryPoint = "XOpenDisplay")]
+    private static extern IntPtr XOpenDisplay(string? displayName);
+
+    [DllImport("libX11.so.6", EntryPoint = "XDefaultScreen")]
+    private static extern int XDefaultScreen(IntPtr display);
+
+    [DllImport("libX11.so.6", EntryPoint = "XInternAtom")]
+    private static extern UIntPtr XInternAtom(
+        IntPtr display,
+        string atomName,
+        [MarshalAs(UnmanagedType.Bool)] bool onlyIfExists);
+
+    [DllImport("libX11.so.6", EntryPoint = "XGetSelectionOwner")]
+    private static extern UIntPtr XGetSelectionOwner(IntPtr display, UIntPtr selection);
+
+    [DllImport("libX11.so.6", EntryPoint = "XCloseDisplay")]
+    private static extern int XCloseDisplay(IntPtr display);
 
     private sealed class WindowFrameState
     {

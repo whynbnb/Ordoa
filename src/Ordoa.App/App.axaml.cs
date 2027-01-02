@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Ordoa.App.Services;
@@ -29,7 +30,10 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        Resources["PopupShadow"] = BoxShadows.Parse("0 0 8 0 #80000000, 0 2 4 0 #4D000000");
+        Resources["PopupShadow"] = default(BoxShadows);
+        Resources["PopupShadowMargin"] = new Thickness(0);
+        Resources["PopupShadowOffset"] = 0d;
+
 
         // A tooltip appearing while the pointer is captured by drag-and-drop
         // makes the native drag cursor flicker on some platforms.
@@ -60,6 +64,14 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            if (OperatingSystem.IsLinux())
+            {
+                Styles.Add(new StyleInclude(new Uri("avares://Ordoa/"))
+                {
+                    Source = new Uri("avares://Ordoa/Styles/LinuxPopups.axaml"),
+                });
+            }
+
             var services = new AppServices();
             Services = services;
             L10n.SetLanguage(services.Settings.Current.Language);
