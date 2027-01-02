@@ -602,7 +602,7 @@
  "窗口": "Window",
  "窗口阴影": "Window shadow",
  "显示窗口阴影": "Show window shadow",
- "关闭后移除窗口外圈的透明阴影区域，可避免缺少合成器或性能较弱的环境出现黑边。": "When off, removes the transparent shadow margin around the window to avoid black borders without a compositor or on slower machines.",
+ "关闭后移除窗口与弹出框的阴影，可避免缺少合成器或性能较弱的环境出现黑边。": "When off, removes the shadows from windows and popups to avoid black borders without a compositor or on slower machines.",
  "窗口边框": "Window border",
  "显示窗口边框": "Show window border",
  "为窗口绘制一圈细边框，让窗口边界更清晰；关闭阴影时也能保留边界。": "Draws a thin border around the window for a clearer edge; it stays visible when the shadow is off.",

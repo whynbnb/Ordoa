@@ -96,6 +96,7 @@ public static class ThemeService
     private static AccentKind _accent = AccentKind.Jade;
     private static bool _highContrast;
     private static bool _showWindowBorder = true;
+    private static bool _showWindowShadow = true;
     private static bool _themeSubscribed;
     private static bool _platformThemeSubscribed;
     private static AppTheme _theme = AppTheme.System;
@@ -115,6 +116,7 @@ public static class ThemeService
         _accent = settings.Accent;
         _highContrast = settings.Theme == AppTheme.HighContrast;
         _showWindowBorder = settings.ShowWindowBorder;
+        _showWindowShadow = settings.ShowWindowShadow;
         _theme = settings.Theme;
 
         var variant = settings.Theme switch
@@ -279,6 +281,7 @@ public static class ThemeService
         resources["BorderStrongBrush"] = Brush("#FFFFFF");
         resources["WindowBorderBrush"] = Brush("#FFFFFF");
         resources["WindowBorderThickness"] = WindowBorderThickness();
+        resources["PopupShadow"] = PopupShadow();
         resources["TextPrimaryBrush"] = Brush("#FFFFFF");
         resources["TextSecondaryBrush"] = Brush("#E6E6E6");
         resources["TextTertiaryBrush"] = Brush("#C8C8C8");
@@ -340,6 +343,7 @@ public static class ThemeService
         resources["BorderStrongBrush"] = Brush(palette.BorderStrong);
         resources["WindowBorderBrush"] = Brush(dark ? "#606060" : "#999999");
         resources["WindowBorderThickness"] = WindowBorderThickness();
+        resources["PopupShadow"] = PopupShadow();
         resources["TextPrimaryBrush"] = Brush(palette.TextPrimary);
         resources["TextSecondaryBrush"] = Brush(palette.TextSecondary);
         resources["TextTertiaryBrush"] = Brush(palette.TextTertiary);
@@ -359,6 +363,13 @@ public static class ThemeService
 
     private static Thickness WindowBorderThickness() =>
         OperatingSystem.IsLinux() && _showWindowBorder ? new Thickness(1) : new Thickness(0);
+
+    private static BoxShadows PopupShadow()
+    {
+        if (OperatingSystem.IsLinux() && !_showWindowShadow)
+            return default;
+        return BoxShadows.Parse("0 0 8 0 #80000000, 0 2 4 0 #4D000000");
+    }
 
     private sealed class WindowFrameState
     {

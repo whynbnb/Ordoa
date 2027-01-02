@@ -232,9 +232,8 @@
   </Style>
 
   <!-- Menus -->
-  <!-- Keep the popup border off the surface edge: at fractional scaling the
-       X11 popup can be a pixel or two narrower than the menu's desired size,
-       which clips the right border. -->
+  <!-- Popups reserve a transparent margin for their shadow. The matching
+       negative offsets keep the visible surface aligned with the pointer. -->
   <Style Selector="ContextMenu">
     <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
@@ -242,23 +241,90 @@
     <Setter Property="CornerRadius" Value="10"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="MinHeight" Value="0"/>
-  </Style>
-  <Style Selector="ContextMenu /template/ Border">
-    <Setter Property="Margin" Value="0,0,2,0"/>
-    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalOffset" Value="-6"/>
+    <Setter Property="VerticalOffset" Value="-6"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Margin="6">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  BoxShadow="{DynamicResource PopupShadow}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <ItemsPresenter Name="PART_ItemsPresenter"
+                              ItemsPanel="{TemplateBinding ItemsPanel}"
+                              Margin="{DynamicResource MenuFlyoutScrollerMargin}"
+                              KeyboardNavigation.TabNavigation="Continue"
+                              Grid.IsSharedSizeScope="True" />
+            </ScrollViewer>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
   </Style>
   <Style Selector="ContextMenu ScrollViewer">
     <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
   </Style>
   <Style Selector="MenuFlyoutPresenter">
-    <Setter Property="Margin" Value="0,0,2,0"/>
     <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="10"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="MinWidth" Value="200"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Margin="6">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  BoxShadow="{DynamicResource PopupShadow}">
+            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+              <ItemsPresenter Name="PART_ItemsPresenter"
+                              ItemsPanel="{TemplateBinding ItemsPanel}"
+                              Margin="{DynamicResource MenuFlyoutScrollerMargin}"
+                              KeyboardNavigation.TabNavigation="Continue"
+                              Grid.IsSharedSizeScope="True" />
+            </ScrollViewer>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="FlyoutPresenter">
+    <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Padding" Value="12"/>
+    <Setter Property="MaxWidth" Value="1024"/>
+    <Setter Property="MaxHeight" Value="768"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Margin="6">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}"
+                  BoxShadow="{DynamicResource PopupShadow}">
+            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+              <ContentPresenter Name="PART_ContentPresenter"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            </ScrollViewer>
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
   </Style>
   <Style Selector="MenuItem">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
@@ -382,6 +448,27 @@
     <Setter Property="Padding" Value="8,5"/>
     <Setter Property="FontSize" Value="11.5"/>
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    <Setter Property="HorizontalOffset" Value="-6"/>
+    <Setter Property="VerticalOffset" Value="-6"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel Margin="6">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}"
+                  MaxWidth="{TemplateBinding MaxWidth}"
+                  BoxShadow="{DynamicResource PopupShadow}">
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              MaxWidth="{TemplateBinding MaxWidth}"
+                              TextBlock.TextWrapping="Wrap" />
+          </Border>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
   </Style>
 
   <!-- Misc -->

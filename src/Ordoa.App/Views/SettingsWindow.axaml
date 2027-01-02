@@ -437,7 +437,7 @@
                 <CheckBox Content="{loc:Tr 显示窗口阴影}"
                           IsChecked="{Binding ShowWindowShadow, Mode=TwoWay}" />
                 <views:HintBlock Classes="inlineHint" Classes.collapsed="{Binding CollapseHints}"
-                                 Text="{loc:Tr 关闭后移除窗口外圈的透明阴影区域，可避免缺少合成器或性能较弱的环境出现黑边。}"
+                                 Text="{loc:Tr 关闭后移除窗口与弹出框的阴影，可避免缺少合成器或性能较弱的环境出现黑边。}"
                                  IsCollapsed="{Binding CollapseHints}" />
               </Grid>
 

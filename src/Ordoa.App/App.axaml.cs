@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Ordoa.App.Services;
 using Ordoa.App.ViewModels;
@@ -28,6 +29,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Resources["PopupShadow"] = BoxShadows.Parse("0 0 8 0 #80000000, 0 2 4 0 #4D000000");
 
         // A tooltip appearing while the pointer is captured by drag-and-drop
         // makes the native drag cursor flicker on some platforms.
