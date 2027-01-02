@@ -158,7 +158,7 @@
               <TextBlock Text="{loc:Tr 语言、主题、强调色、背景配色、密度与窗口外观}" Classes="caption" />
             </StackPanel>
 
-            <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+            <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
               <TextBlock Grid.Row="1" Text="{loc:Tr 主题}" Classes="fieldlabel" />
               <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <Button Classes="chip" Tag="System" Click="OnThemeClick"
@@ -430,8 +430,19 @@
                 </Button>
               </WrapPanel>
 
-              <TextBlock Grid.Row="8" Text="{loc:Tr 说明}" Classes="fieldlabel" />
-              <CheckBox Grid.Row="8" Grid.Column="1"
+              <TextBlock Grid.Row="8" Text="{loc:Tr 窗口阴影}" Classes="fieldlabel"
+                         IsVisible="{Binding IsLinux}" />
+              <Grid Grid.Row="8" Grid.Column="1" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto"
+                    IsVisible="{Binding IsLinux}">
+                <CheckBox Content="{loc:Tr 显示窗口阴影}"
+                          IsChecked="{Binding ShowWindowShadow, Mode=TwoWay}" />
+                <views:HintBlock Classes="inlineHint" Classes.collapsed="{Binding CollapseHints}"
+                                 Text="{loc:Tr 关闭后移除窗口外圈的透明阴影区域，可避免缺少合成器或性能较弱的环境出现黑边。}"
+                                 IsCollapsed="{Binding CollapseHints}" />
+              </Grid>
+
+              <TextBlock Grid.Row="9" Text="{loc:Tr 说明}" Classes="fieldlabel" />
+              <CheckBox Grid.Row="9" Grid.Column="1"
                         Content="{loc:Tr 折叠说明文字（悬停查看）}"
                         IsChecked="{Binding CollapseHints, Mode=TwoWay}" />
             </Grid>

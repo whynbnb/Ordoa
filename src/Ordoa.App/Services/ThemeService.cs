@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Styling;
 using Ordoa.Core.Services;
+using Ordoa.App.Views;
 
 namespace Ordoa.App.Services;
 
@@ -357,6 +358,42 @@ public static class ThemeService
     }
 
     private static readonly ConditionalWeakTable<Window, WindowFrameState> FrameStates = new();
+
+    /// <summary>
+    /// Toggles the app-drawn Linux window shadow frame. Disabling it removes
+    /// the transparent shadow margin and switches the window to an opaque
+    /// surface, avoiding black borders on X11 sessions without a compositor.
+    /// </summary>
+    public static void ApplyWindowShadow(Window window, bool showShadow)
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+
+        if (window is MainWindow)
+        {
+            var key = showShadow
+                ? "LinuxWindowDrawnDecorations"
+                : "LinuxWindowDrawnDecorationsNoShadow";
+            if (window.TryFindResource(key, out var frameTheme) &&
+                frameTheme is ControlTheme controlTheme)
+            {
+                window.WindowDecorationsTheme = controlTheme;
+            }
+        }
+        else if (!showShadow &&
+                 window.TryFindResource("NoShadowWindowDrawnDecorations", out var dialogTheme) &&
+                 dialogTheme is ControlTheme noShadowTheme)
+        {
+            window.WindowDecorationsTheme = noShadowTheme;
+        }
+
+        window.TransparencyLevelHint = showShadow
+            ? [WindowTransparencyLevel.Transparent]
+            : [WindowTransparencyLevel.None];
+        window.Background = showShadow
+            ? Brushes.Transparent
+            : Application.Current?.FindResource("WindowBackgroundBrush") as IBrush ?? Brushes.White;
+    }
 
     /// <summary>
     /// Switches between the normal platform title bar and the immersive

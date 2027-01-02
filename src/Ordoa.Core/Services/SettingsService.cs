@@ -270,6 +270,13 @@ public sealed class AppSettings
     public bool UseSystemWindowFrame { get; set; }
 
     /// <summary>
+    /// Draw the app-owned rounded shadow frame around Linux windows. Turning
+    /// this off removes the transparent shadow margin, which can otherwise
+    /// appear as a black border without a compositor or on slow machines.
+    /// </summary>
+    public bool ShowWindowShadow { get; set; } = true;
+
+    /// <summary>
     /// Controls the app-drawn minimize/maximize/close buttons. Auto hides them
     /// on tiling compositors such as niri, Sway and Hyprland.
     /// </summary>

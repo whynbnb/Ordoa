@@ -32,20 +32,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         WindowAppearance.Apply(this, guardInitialKeys: false);
-        // Linux CSD windows draw their own rounded shadow frame; the corners
-        // need a transparent surface. Other platforms keep native framing.
-        if (OperatingSystem.IsLinux())
-            TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         InitializeComponent();
-        // Give Linux windows the Breeze-like shadow extents so Wayland/X11
-        // geometry excludes the transparent shadow margin (resize grips and
-        // snapping then match the visible frame).
-        if (OperatingSystem.IsLinux() &&
-            this.TryFindResource("LinuxWindowDrawnDecorations", out var frameTheme) &&
-            frameTheme is ControlTheme controlTheme)
-        {
-            WindowDecorationsTheme = controlTheme;
-        }
+        // Linux CSD windows draw their own rounded shadow frame; the corners
+        // need a transparent surface unless the shadow is disabled. Other
+        // platforms keep native framing.
+        ThemeService.ApplyWindowShadow(this, App.Services?.Settings.Current.ShowWindowShadow ?? true);
         // Linux and Windows use the transparent icon; macOS keeps the padded
         // white rounded-square artwork for its window and dock icon.
         if (OperatingSystem.IsMacOS())

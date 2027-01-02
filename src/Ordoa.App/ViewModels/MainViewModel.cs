@@ -221,6 +221,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool UseSystemWindowFrame => _services.Settings.Current.UseSystemWindowFrame;
 
+    public bool ShowWindowShadow => _services.Settings.Current.ShowWindowShadow;
+
     public bool IsImmersiveWindow => _window is not null &&
                                      ThemeService.TryGetImmersiveFrame(_window, out var immersive)
         ? immersive
@@ -229,7 +231,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsMacOS => OperatingSystem.IsMacOS();
 
     /// <summary>Linux CSD windows add a KDE-style rounded outline in immersive mode.</summary>
-    public bool ShowLinuxWindowFrame => OperatingSystem.IsLinux() && IsImmersiveWindow;
+    public bool ShowLinuxWindowFrame =>
+        OperatingSystem.IsLinux() && IsImmersiveWindow && ShowWindowShadow;
 
     /// <summary>
     /// With the immersive title bar macOS already shows the app name and icon
@@ -2517,6 +2520,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             ThemeService.ApplyDensity(window, _services.Settings.Current.CompactMode);
             ThemeService.ApplyWindowFrame(window, requestedSystemFrame);
+            ThemeService.ApplyWindowShadow(window, _services.Settings.Current.ShowWindowShadow);
         }
 
         NotifyWindowFrameChanged();
@@ -2532,6 +2536,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void NotifyWindowFrameChanged()
     {
         OnPropertyChanged(nameof(UseSystemWindowFrame));
+        OnPropertyChanged(nameof(ShowWindowShadow));
         OnPropertyChanged(nameof(IsImmersiveWindow));
         OnPropertyChanged(nameof(ShowLinuxWindowFrame));
         OnPropertyChanged(nameof(ShowSidebarBranding));

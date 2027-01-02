@@ -475,8 +475,9 @@ public sealed class DialogService : IDialogService
     {
         if (!OperatingSystem.IsLinux() || !Program.ForceClientSideDecorations)
             return;
-        dialog.Background = Brushes.Transparent;
-        dialog.TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        ThemeService.ApplyWindowShadow(
+            dialog,
+            App.Services?.Settings.Current.ShowWindowShadow ?? true);
     }
 
     private void RemoveDialog(Window dialog)
