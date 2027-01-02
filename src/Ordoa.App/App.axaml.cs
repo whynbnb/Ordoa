@@ -33,6 +33,8 @@ public partial class App : Application
         Resources["PopupShadow"] = default(BoxShadows);
         Resources["PopupShadowMargin"] = new Thickness(0);
         Resources["PopupShadowOffset"] = 0d;
+        Resources["PopupCornerRadius"] = new CornerRadius(0);
+        Resources["ToolTipCornerRadius"] = new CornerRadius(0);
 
 
         // A tooltip appearing while the pointer is captured by drag-and-drop

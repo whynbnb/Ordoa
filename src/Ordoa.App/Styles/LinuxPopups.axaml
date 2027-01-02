@@ -14,7 +14,7 @@
     <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource PopupCornerRadius}"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="MinHeight" Value="0"/>
     <Setter Property="HorizontalOffset" Value="{DynamicResource PopupShadowOffset}"/>
@@ -50,7 +50,7 @@
     <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource PopupCornerRadius}"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="MinWidth" Value="200"/>
     <Setter Property="Template">
@@ -79,7 +79,7 @@
     <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource PopupCornerRadius}"/>
     <Setter Property="Padding" Value="12"/>
     <Setter Property="MaxWidth" Value="1024"/>
     <Setter Property="MaxHeight" Value="768"/>
@@ -110,7 +110,7 @@
     <Setter Property="Background" Value="{DynamicResource MenuBackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource ToolTipCornerRadius}"/>
     <Setter Property="Padding" Value="8,5"/>
     <Setter Property="FontSize" Value="11.5"/>
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>

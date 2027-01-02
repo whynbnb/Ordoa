@@ -373,6 +373,8 @@ public static class ThemeService
             : default(BoxShadows);
         resources["PopupShadowMargin"] = enabled ? new Thickness(6) : new Thickness(0);
         resources["PopupShadowOffset"] = enabled ? -6d : 0d;
+        resources["PopupCornerRadius"] = enabled ? new CornerRadius(10) : new CornerRadius(0);
+        resources["ToolTipCornerRadius"] = enabled ? new CornerRadius(7) : new CornerRadius(0);
     }
 
     private static bool ShouldShowPopupShadow()
