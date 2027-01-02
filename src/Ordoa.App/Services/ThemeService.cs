@@ -95,6 +95,7 @@ public static class ThemeService
     private static DarkBackground _background = DarkBackground.Graphite;
     private static AccentKind _accent = AccentKind.Jade;
     private static bool _highContrast;
+    private static bool _showWindowBorder = true;
     private static bool _themeSubscribed;
     private static bool _platformThemeSubscribed;
     private static AppTheme _theme = AppTheme.System;
@@ -113,6 +114,7 @@ public static class ThemeService
         _background = settings.DarkBackground;
         _accent = settings.Accent;
         _highContrast = settings.Theme == AppTheme.HighContrast;
+        _showWindowBorder = settings.ShowWindowBorder;
         _theme = settings.Theme;
 
         var variant = settings.Theme switch
@@ -275,6 +277,8 @@ public static class ThemeService
         resources["SidebarBrush"] = Brush("#000000");
         resources["BorderBrush"] = Brush("#FFFFFF");
         resources["BorderStrongBrush"] = Brush("#FFFFFF");
+        resources["WindowBorderBrush"] = Brush("#FFFFFF");
+        resources["WindowBorderThickness"] = WindowBorderThickness();
         resources["TextPrimaryBrush"] = Brush("#FFFFFF");
         resources["TextSecondaryBrush"] = Brush("#E6E6E6");
         resources["TextTertiaryBrush"] = Brush("#C8C8C8");
@@ -334,6 +338,8 @@ public static class ThemeService
         resources["SidebarBrush"] = Brush(palette.Sidebar);
         resources["BorderBrush"] = Brush(palette.Border);
         resources["BorderStrongBrush"] = Brush(palette.BorderStrong);
+        resources["WindowBorderBrush"] = Brush(dark ? "#606060" : "#999999");
+        resources["WindowBorderThickness"] = WindowBorderThickness();
         resources["TextPrimaryBrush"] = Brush(palette.TextPrimary);
         resources["TextSecondaryBrush"] = Brush(palette.TextSecondary);
         resources["TextTertiaryBrush"] = Brush(palette.TextTertiary);
@@ -350,6 +356,9 @@ public static class ThemeService
     }
 
     private static SolidColorBrush Brush(string hex) => new(Color.Parse(hex));
+
+    private static Thickness WindowBorderThickness() =>
+        OperatingSystem.IsLinux() && _showWindowBorder ? new Thickness(1) : new Thickness(0);
 
     private sealed class WindowFrameState
     {

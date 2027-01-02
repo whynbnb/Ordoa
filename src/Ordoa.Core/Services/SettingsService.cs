@@ -277,6 +277,12 @@ public sealed class AppSettings
     public bool ShowWindowShadow { get; set; } = true;
 
     /// <summary>
+    /// Draw a thin border around app-drawn Linux window frames so the window
+    /// boundary stays visible, including when the shadow is disabled.
+    /// </summary>
+    public bool ShowWindowBorder { get; set; } = true;
+
+    /// <summary>
     /// Controls the app-drawn minimize/maximize/close buttons. Auto hides them
     /// on tiling compositors such as niri, Sway and Hyprland.
     /// </summary>

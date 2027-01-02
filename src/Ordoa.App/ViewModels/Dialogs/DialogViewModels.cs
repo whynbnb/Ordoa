@@ -823,6 +823,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         _ffmpegPath = settings.FfmpegPath;
         _useSystemWindowFrame = settings.UseSystemWindowFrame;
         _showWindowShadow = settings.ShowWindowShadow;
+        _showWindowBorder = settings.ShowWindowBorder;
         _windowButtonMode = settings.WindowButtonMode;
         _singleInstance = settings.SingleInstance;
         _allowMultipleWindows = settings.AllowMultipleWindows;
@@ -1306,6 +1307,9 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
     private bool _showWindowShadow = true;
 
     [ObservableProperty]
+    private bool _showWindowBorder = true;
+
+    [ObservableProperty]
     private WindowButtonMode _windowButtonMode;
 
     [ObservableProperty]
@@ -1695,6 +1699,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         settings.FfmpegPath = (FfmpegPath ?? string.Empty).Trim();
         settings.UseSystemWindowFrame = UseSystemWindowFrame;
         settings.ShowWindowShadow = ShowWindowShadow;
+        settings.ShowWindowBorder = ShowWindowBorder;
         settings.WindowButtonMode = WindowButtonMode;
         settings.SingleInstance = SingleInstance;
         settings.AllowMultipleWindows = AllowMultipleWindows;
@@ -1858,6 +1863,7 @@ public sealed partial class SettingsDialogViewModel : ObservableObject
         FfmpegPath = defaults.FfmpegPath;
         UseSystemWindowFrame = defaults.UseSystemWindowFrame;
         ShowWindowShadow = defaults.ShowWindowShadow;
+        ShowWindowBorder = defaults.ShowWindowBorder;
         WindowButtonMode = defaults.WindowButtonMode;
         SingleInstance = defaults.SingleInstance;
         AllowMultipleWindows = defaults.AllowMultipleWindows;

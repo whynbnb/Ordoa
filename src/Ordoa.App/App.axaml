@@ -24,6 +24,7 @@
       <!-- Match the Fluent menu resources to the app's rounded menu surface;
            submenu popups use these keys directly from the MenuItem template. -->
       <CornerRadius x:Key="OverlayCornerRadius">10</CornerRadius>
+      <Thickness x:Key="WindowBorderThickness">1</Thickness>
       <Thickness x:Key="MenuFlyoutPresenterBorderThemeThickness">1</Thickness>
       <Thickness x:Key="MenuFlyoutPresenterThemePadding">0</Thickness>
       <Thickness x:Key="MenuFlyoutScrollerMargin">4</Thickness>
@@ -101,6 +102,11 @@
                       </Viewbox>
                     </Button>
                   </Grid>
+                  <Border x:Name="PART_FrameBorder"
+                          BorderBrush="{DynamicResource WindowBorderBrush}"
+                          BorderThickness="{DynamicResource WindowBorderThickness}"
+                          CornerRadius="5"
+                          IsHitTestVisible="False" />
                 </Panel>
               </chrome:WindowDrawnDecorationsContent.Overlay>
             </chrome:WindowDrawnDecorationsContent>
@@ -118,8 +124,16 @@
         <Style Selector="^:maximized /template/ Border#PART_TitleBar">
           <Setter Property="CornerRadius" Value="0" />
         </Style>
+        <Style Selector="^:maximized /template/ Border#PART_FrameBorder">
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="BorderThickness" Value="0" />
+        </Style>
         <Style Selector="^:fullscreen /template/ Border#PART_WindowBorder">
           <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="^:fullscreen /template/ Border#PART_FrameBorder">
+          <Setter Property="CornerRadius" Value="0" />
+          <Setter Property="BorderThickness" Value="0" />
         </Style>
       </ControlTheme>
 
@@ -166,6 +180,10 @@
                       </Viewbox>
                     </Button>
                   </Grid>
+                  <Border x:Name="PART_FrameBorder"
+                          BorderBrush="{DynamicResource WindowBorderBrush}"
+                          BorderThickness="{DynamicResource WindowBorderThickness}"
+                          IsHitTestVisible="False" />
                 </Panel>
               </chrome:WindowDrawnDecorationsContent.Overlay>
             </chrome:WindowDrawnDecorationsContent>
@@ -183,8 +201,14 @@
         <Style Selector="^:maximized /template/ Border#PART_TitleBar">
           <Setter Property="CornerRadius" Value="0" />
         </Style>
+        <Style Selector="^:maximized /template/ Border#PART_FrameBorder">
+          <Setter Property="BorderThickness" Value="0" />
+        </Style>
         <Style Selector="^:fullscreen /template/ Border#PART_WindowBorder">
           <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="^:fullscreen /template/ Border#PART_FrameBorder">
+          <Setter Property="BorderThickness" Value="0" />
         </Style>
       </ControlTheme>
     </ResourceDictionary>

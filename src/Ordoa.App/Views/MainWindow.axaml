@@ -83,6 +83,16 @@
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="BoxShadow" Value="0 0 16 0 #80000000, 0 2 8 0 #4D000000" />
     </Style>
+    <Style Selector="Border.windowchrome.bordered">
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}" />
+    </Style>
+    <Style Selector="Border.windowchrome.bordered.maximized">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.windowchrome.bordered.fullscreen">
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
     <Style Selector="Border.windowchrome.framed.maximized">
       <Setter Property="Margin" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
@@ -202,6 +212,7 @@
 
   <Border x:Name="WindowChrome" Classes="windowchrome"
           Classes.framed="{Binding ShowLinuxWindowFrame}"
+          Classes.bordered="{Binding ShowLinuxWindowBorder}"
           Classes.maximized="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Maximized}}"
           Classes.fullscreen="{Binding #ThisWindow.WindowState, Converter={x:Static conv:ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.FullScreen}}"
           Background="{DynamicResource WindowBackgroundBrush}">
